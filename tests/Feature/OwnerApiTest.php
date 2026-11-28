@@ -53,7 +53,10 @@ class OwnerApiTest extends TestCase
 
     public function test_non_owner_role_is_forbidden_from_owner_routes(): void
     {
-        $teacher = User::where('email', 'teacher@gmail.com')->firstOrFail();
+        $teacher = User::factory()->create([
+            'role' => 'teacher',
+            'is_active' => true,
+        ]);
         $token = $teacher->createToken('test')->plainTextToken;
 
         $this->withToken($token)

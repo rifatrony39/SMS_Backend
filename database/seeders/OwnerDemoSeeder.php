@@ -65,10 +65,7 @@ class OwnerDemoSeeder extends Seeder
 
         $users = [
             ['name' => 'Engr. Rafiqul Islam (School Owner)', 'email' => 'owner@gmail.com', 'role' => 'school_owner', 'permissions' => ['*']],
-            ['name' => 'Dr. Mahmuda Akhter (Principal / Admin)', 'email' => 'admin@gmail.com', 'role' => 'school_admin', 'permissions' => ['*']],
             ['name' => 'Platform Super Administrator', 'email' => 'superadmin@gmail.com', 'role' => 'super_admin', 'permissions' => ['*']],
-            ['name' => 'Asaduzzaman Noor (Senior Mathematics Teacher)', 'email' => 'teacher@gmail.com', 'role' => 'teacher', 'permissions' => ['classes.read', 'attendance.write', 'marks.write']],
-            ['name' => 'M. K. Rahman (Chief Accountant & Bursar)', 'email' => 'accountant@gmail.com', 'role' => 'accountant', 'permissions' => ['fees.*', 'accounts.*', 'payroll.*']],
         ];
 
         foreach ($users as $u) {
