@@ -1,0 +1,111 @@
+<?php
+
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Owner\AcademicClassController;
+use App\Http\Controllers\Api\V1\Owner\AcademicSessionController;
+use App\Http\Controllers\Api\V1\Owner\BranchController;
+use App\Http\Controllers\Api\V1\Owner\ClassSectionController;
+use App\Http\Controllers\Api\V1\Owner\DashboardController;
+use App\Http\Controllers\Api\V1\Owner\ExaminationController;
+use App\Http\Controllers\Api\V1\Owner\FeeController;
+use App\Http\Controllers\Api\V1\Owner\PayrollController;
+use App\Http\Controllers\Api\V1\Owner\SchoolProfileController;
+use App\Http\Controllers\Api\V1\Owner\SeatPlanController;
+use App\Http\Controllers\Api\V1\Owner\StudentController;
+use App\Http\Controllers\Api\V1\Owner\SubjectAllocationController;
+use App\Http\Controllers\Api\V1\Owner\SubjectController;
+use App\Http\Controllers\Api\V1\Owner\TeacherController;
+use App\Http\Controllers\Api\V1\TenantController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function (): void {
+    // Public Auth & Tenant Resolution
+    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/password/forgot', [AuthController::class, 'forgotPassword']);
+    Route::post('/auth/password/reset', [AuthController::class, 'resetPassword']);
+    Route::get('/tenants/resolve', [TenantController::class, 'resolve']);
+
+    // Authenticated Routes
+    Route::middleware(['auth:sanctum', 'tenant'])->group(function (): void {
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/refresh', [AuthController::class, 'refresh']);
+
+        Route::get('/schools/{school}/settings', [TenantController::class, 'settings']);
+        Route::put('/schools/{school}/settings', [TenantController::class, 'updateSettings']);
+        Route::get('/schools/{school}/branches', [TenantController::class, 'branches']);
+
+        // School Owner Role Routes
+        Route::middleware(['role:school_owner,super_admin'])->group(function (): void {
+            // Dashboard & Executive Overview
+            Route::get('/dashboard/metrics', [DashboardController::class, 'metrics']);
+            Route::get('/dashboard/activities', [DashboardController::class, 'activities']);
+
+            Route::get('/owner/school-profile', [SchoolProfileController::class, 'show']);
+            Route::put('/owner/school-profile', [SchoolProfileController::class, 'update']);
+            Route::apiResource('/owner/branches', BranchController::class);
+
+            // Academics
+            Route::prefix('academics')->group(function (): void {
+                Route::apiResource('sessions', AcademicSessionController::class)->except(['show']);
+                Route::patch('sessions/{session}/set-current', [AcademicSessionController::class, 'setCurrent']);
+                Route::apiResource('classes', AcademicClassController::class)->parameters(['classes' => 'academicClass']);
+                Route::apiResource('sections', ClassSectionController::class);
+                Route::apiResource('subjects', SubjectController::class);
+                Route::get('allocations', [SubjectAllocationController::class, 'index']);
+                Route::post('allocations/bulk', [SubjectAllocationController::class, 'bulkSave']);
+                Route::delete('allocations/{allocation}', [SubjectAllocationController::class, 'destroy']);
+            });
+
+            // Students & Seat Plan
+            Route::post('/students/promote', [StudentController::class, 'promote']);
+            Route::apiResource('/students', StudentController::class);
+            Route::get('/seat-plan', [SeatPlanController::class, 'index']);
+
+            // Teachers & Staff
+            Route::apiResource('/teachers', TeacherController::class);
+
+            // Examinations
+            Route::prefix('examinations')->group(function (): void {
+                Route::get('grading-scales', [ExaminationController::class, 'gradingScales']);
+                Route::post('grading-scales', [ExaminationController::class, 'storeGradingScale']);
+                Route::get('exam-types', [ExaminationController::class, 'examTypes']);
+                Route::post('exam-types', [ExaminationController::class, 'storeExamType']);
+                Route::get('assessment-schemes', [ExaminationController::class, 'assessmentSchemes']);
+                Route::post('assessment-schemes', [ExaminationController::class, 'storeAssessmentScheme']);
+                Route::put('assessment-schemes/{scheme}', [ExaminationController::class, 'updateAssessmentScheme']);
+                Route::patch('assessment-schemes/{scheme}/toggle-lock', [ExaminationController::class, 'toggleLock']);
+                Route::get('marks', [ExaminationController::class, 'marks']);
+                Route::post('marks/bulk', [ExaminationController::class, 'bulkSaveMarks']);
+            });
+
+            // Fees & Accounts
+            Route::prefix('fees')->group(function (): void {
+                Route::get('structures', [FeeController::class, 'structures']);
+                Route::post('structures', [FeeController::class, 'storeStructure']);
+                Route::put('structures/{feeStructure}', [FeeController::class, 'updateStructure']);
+                Route::delete('structures/{feeStructure}', [FeeController::class, 'destroyStructure']);
+                Route::get('summary', [FeeController::class, 'summary']);
+                Route::get('collections', [FeeController::class, 'collections']);
+                Route::get('dues', [FeeController::class, 'dues']);
+                Route::post('invoices', [FeeController::class, 'storeInvoice']);
+                Route::post('invoices/{invoice}/pay', [FeeController::class, 'payInvoice']);
+                Route::get('waivers', [FeeController::class, 'waivers']);
+                Route::post('waivers', [FeeController::class, 'storeWaiver']);
+                Route::patch('waivers/{waiver}/review', [FeeController::class, 'reviewWaiver']);
+            });
+
+            // Payroll
+            Route::prefix('payroll')->group(function (): void {
+                Route::get('grades', [PayrollController::class, 'grades']);
+                Route::post('grades', [PayrollController::class, 'storeGrade']);
+                Route::delete('grades/{grade}', [PayrollController::class, 'destroyGrade']);
+                Route::get('cycles', [PayrollController::class, 'cycles']);
+                Route::post('cycles/generate', [PayrollController::class, 'generateCycle']);
+                Route::get('cycles/{cycle}', [PayrollController::class, 'showCycle']);
+                Route::patch('cycles/{cycle}/approve', [PayrollController::class, 'approveCycle']);
+                Route::patch('cycles/{cycle}/disburse', [PayrollController::class, 'disburseCycle']);
+            });
+        });
+    });
+});

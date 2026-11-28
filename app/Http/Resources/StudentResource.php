@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class StudentResource extends JsonResource
+{
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => (string) $this->id,
+            'admissionNumber' => $this->admission_number,
+            'rollNumber' => $this->roll_number,
+            'firstName' => $this->first_name,
+            'lastName' => $this->last_name,
+            'fullNameBn' => $this->full_name_bn,
+            'gender' => $this->gender,
+            'dateOfBirth' => $this->date_of_birth?->format('Y-m-d'),
+            'religion' => $this->religion,
+            'bloodGroup' => $this->blood_group,
+            'birthRegistrationNumber' => $this->birth_registration_number,
+            'photoUrl' => $this->photo_url,
+            'sessionYear' => $this->session_year,
+            'classId' => (string) $this->class_id,
+            'className' => $this->whenLoaded('academicClass', fn () => $this->academicClass?->name),
+            'sectionId' => (string) $this->section_id,
+            'sectionName' => $this->whenLoaded('section', fn () => $this->section?->name),
+            'groupStream' => $this->group_stream,
+            'previousSchool' => $this->previous_school,
+            'previousSessionDue' => $this->previous_session_due,
+            'academicHistory' => $this->whenLoaded('academicHistory', fn () => $this->academicHistory->map(fn ($r) => [
+                'academicYear' => $r->academic_year,
+                'className' => $r->class_name,
+                'sectionName' => $r->section_name,
+                'rollNumber' => $r->roll_number,
+                'gpa' => $r->gpa,
+                'totalMarks' => $r->total_marks,
+                'resultStatus' => $r->result_status,
+                'previousDue' => $r->previous_due,
+                'promotedAt' => $r->promoted_at?->toISOString(),
+            ])->all()),
+            'admissionType' => $this->admission_type,
+            'parents' => $this->parents,
+            'guardianName' => $this->guardian_name,
+            'guardianPhone' => $this->guardian_phone,
+            'presentAddress' => $this->present_address,
+            'permanentAddress' => $this->permanent_address,
+            'medicalNotes' => $this->medical_notes,
+            'emergencyContactPhone' => $this->emergency_contact_phone,
+            'status' => $this->status,
+            'createdAt' => $this->created_at?->toISOString(),
+        ];
+    }
+}

@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Student extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'school_id',
+        'branch_id',
+        'admission_number',
+        'roll_number',
+        'first_name',
+        'last_name',
+        'full_name_bn',
+        'gender',
+        'date_of_birth',
+        'religion',
+        'blood_group',
+        'birth_registration_number',
+        'photo_url',
+        'session_year',
+        'class_id',
+        'section_id',
+        'group_stream',
+        'previous_school',
+        'previous_session_due',
+        'admission_type',
+        'parents',
+        'guardian_name',
+        'guardian_phone',
+        'present_address',
+        'permanent_address',
+        'medical_notes',
+        'emergency_contact_phone',
+        'status',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'date_of_birth' => 'date:Y-m-d',
+            'previous_session_due' => 'float',
+            'parents' => 'array',
+            'present_address' => 'array',
+            'permanent_address' => 'array',
+        ];
+    }
+
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
+
+    public function academicClass(): BelongsTo
+    {
+        return $this->belongsTo(AcademicClass::class, 'class_id');
+    }
+
+    public function section(): BelongsTo
+    {
+        return $this->belongsTo(ClassSection::class, 'section_id');
+    }
+
+    public function academicHistory(): HasMany
+    {
+        return $this->hasMany(StudentAcademicRecord::class, 'student_id');
+    }
+}

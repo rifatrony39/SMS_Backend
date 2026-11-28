@@ -1,0 +1,317 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Owner;
+
+use App\Http\Controllers\Controller;
+use App\Http\Resources\FeeInvoiceResource;
+use App\Http\Resources\FeeStructureResource;
+use App\Http\Resources\FeeWaiverResource;
+use App\Models\Branch;
+use App\Models\FeeInvoice;
+use App\Models\FeeStructure;
+use App\Models\FeeWaiver;
+use App\Traits\ApiResponse;
+use App\Traits\ResolvesSchool;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class FeeController extends Controller
+{
+    use ApiResponse, ResolvesSchool;
+
+    public function structures(Request $request): JsonResponse
+    {
+        $structures = FeeStructure::where('school_id', $this->schoolId($request))
+            ->orderBy('category')
+            ->get();
+
+        return $this->success(FeeStructureResource::collection($structures)->resolve(), 'Fee structures retrieved');
+    }
+
+    public function storeStructure(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'nameBn' => ['nullable', 'string', 'max:255'],
+            'category' => ['required', 'in:tuition,admission,session,exam,lab,transport,sports,other'],
+            'frequency' => ['required', 'in:monthly,annual,per_term,one_time'],
+            'academicYear' => ['nullable', 'string', 'max:20'],
+            'classApplicability' => ['required', 'array'],
+            'amount' => ['required', 'numeric', 'min:0'],
+            'dueDayOfMonth' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'lateFineAmount' => ['nullable', 'numeric', 'min:0'],
+            'isActive' => ['nullable', 'boolean'],
+            'description' => ['nullable', 'string'],
+        ]);
+
+        $structure = FeeStructure::create([
+            'school_id' => $this->schoolId($request),
+            'name' => $validated['name'],
+            'name_bn' => $validated['nameBn'] ?? null,
+            'category' => $validated['category'],
+            'frequency' => $validated['frequency'],
+            'academic_year' => $validated['academicYear'] ?? date('Y'),
+            'class_applicability' => $validated['classApplicability'],
+            'amount' => $validated['amount'],
+            'due_day_of_month' => $validated['dueDayOfMonth'] ?? 10,
+            'late_fine_amount' => $validated['lateFineAmount'] ?? 0,
+            'is_active' => $validated['isActive'] ?? true,
+            'description' => $validated['description'] ?? null,
+        ]);
+
+        return $this->success((new FeeStructureResource($structure))->resolve(), 'Fee structure created', 201);
+    }
+
+    public function updateStructure(Request $request, FeeStructure $feeStructure): JsonResponse
+    {
+        abort_if($feeStructure->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'name' => ['sometimes', 'string', 'max:255'],
+            'nameBn' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'amount' => ['sometimes', 'numeric', 'min:0'],
+            'lateFineAmount' => ['sometimes', 'numeric', 'min:0'],
+            'isActive' => ['sometimes', 'boolean'],
+            'description' => ['sometimes', 'nullable', 'string'],
+        ]);
+
+        $feeStructure->update([
+            'name' => $validated['name'] ?? $feeStructure->name,
+            'name_bn' => array_key_exists('nameBn', $validated) ? $validated['nameBn'] : $feeStructure->name_bn,
+            'amount' => $validated['amount'] ?? $feeStructure->amount,
+            'late_fine_amount' => $validated['lateFineAmount'] ?? $feeStructure->late_fine_amount,
+            'is_active' => $validated['isActive'] ?? $feeStructure->is_active,
+            'description' => array_key_exists('description', $validated) ? $validated['description'] : $feeStructure->description,
+        ]);
+
+        return $this->success((new FeeStructureResource($feeStructure))->resolve(), 'Fee structure updated');
+    }
+
+    public function destroyStructure(Request $request, FeeStructure $feeStructure): JsonResponse
+    {
+        abort_if($feeStructure->school_id !== $this->schoolId($request), 404);
+        $feeStructure->delete();
+
+        return $this->success(null, 'Fee structure deleted');
+    }
+
+    public function summary(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $fiscalYear = $request->query('fiscalYear', date('Y'));
+
+        $invoices = FeeInvoice::where('school_id', $schoolId);
+        $projected = (float) (clone $invoices)->sum('net_payable');
+        $collected = (float) (clone $invoices)->sum('paid_amount');
+        $due = (float) (clone $invoices)->sum('due_amount');
+        $waivers = (float) (clone $invoices)->sum('waiver_discount');
+        $defaultersCount = (clone $invoices)->whereIn('status', ['unpaid', 'partial', 'overdue'])->distinct('student_id')->count('student_id');
+        $rate = $projected > 0 ? round(($collected / $projected) * 100, 1) : 0.0;
+
+        $channelLabels = [
+            'bkash' => ['bKash', 'বিকাশ'],
+            'nagad' => ['Nagad', 'নগদ'],
+            'bank_transfer' => ['Bank Transfer', 'ব্যাংক ট্রান্সফার'],
+            'cash_counter' => ['Cash Counter', 'ক্যাশ কাউন্টার'],
+            'card' => ['Card', 'কার্ড'],
+        ];
+
+        $channelBreakdown = [];
+        foreach ($channelLabels as $channel => [$label, $labelBn]) {
+            $amount = (float) FeeInvoice::where('school_id', $schoolId)
+                ->where('payment_method', $channel)
+                ->sum('paid_amount');
+            $channelBreakdown[] = [
+                'channel' => $channel,
+                'label' => $label,
+                'labelBn' => $labelBn,
+                'amount' => $amount,
+                'percentage' => $collected > 0 ? round(($amount / $collected) * 100, 1) : 0.0,
+            ];
+        }
+
+        $campusEfficiency = Branch::where('school_id', $schoolId)->get()->map(function (Branch $b) use ($schoolId): array {
+            $proj = (float) FeeInvoice::where('school_id', $schoolId)->where('branch_id', $b->id)->sum('net_payable');
+            $coll = (float) FeeInvoice::where('school_id', $schoolId)->where('branch_id', $b->id)->sum('paid_amount');
+
+            return [
+                'campus' => $b->name,
+                'campusBn' => $b->name_bn ?? $b->name,
+                'projected' => $proj,
+                'collected' => $coll,
+                'rate' => $proj > 0 ? round(($coll / $proj) * 100, 1) : 0.0,
+            ];
+        })->all();
+
+        return $this->success([
+            'fiscalYear' => (string) $fiscalYear,
+            'totalProjectedRevenue' => $projected,
+            'totalCollected' => $collected,
+            'totalDue' => $due,
+            'totalWaiversDisbursed' => $waivers,
+            'collectionEfficiencyRate' => $rate,
+            'defaultersCount' => $defaultersCount,
+            'channelBreakdown' => $channelBreakdown,
+            'campusEfficiency' => $campusEfficiency,
+        ], 'Fee financial summary retrieved');
+    }
+
+    public function collections(Request $request): JsonResponse
+    {
+        $query = FeeInvoice::with(['student.academicClass', 'student.section', 'branch'])
+            ->where('school_id', $this->schoolId($request));
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->query('status'));
+        }
+        if ($request->filled('paymentMethod')) {
+            $query->where('payment_method', $request->query('paymentMethod'));
+        }
+
+        $paginator = $query->latest()->paginate((int) $request->query('perPage', 20));
+
+        return $this->paginated($paginator, FeeInvoiceResource::class, 'Fee collections retrieved');
+    }
+
+    public function dues(Request $request): JsonResponse
+    {
+        $paginator = FeeInvoice::with(['student.academicClass', 'student.section', 'branch'])
+            ->where('school_id', $this->schoolId($request))
+            ->whereIn('status', ['unpaid', 'partial', 'overdue'])
+            ->orderBy('due_amount', 'desc')
+            ->paginate((int) $request->query('perPage', 20));
+
+        return $this->paginated($paginator, FeeInvoiceResource::class, 'Due balances retrieved');
+    }
+
+    public function storeInvoice(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'studentId' => ['required', 'integer', 'exists:students,id'],
+            'branchId' => ['nullable', 'integer', 'exists:branches,id'],
+            'academicYear' => ['nullable', 'string', 'max:20'],
+            'billingMonth' => ['required', 'string', 'max:50'],
+            'billingMonthBn' => ['nullable', 'string', 'max:50'],
+            'feeItems' => ['required', 'array', 'min:1'],
+            'feeItems.*.title' => ['required', 'string'],
+            'feeItems.*.amount' => ['required', 'numeric', 'min:0'],
+            'waiverDiscount' => ['nullable', 'numeric', 'min:0'],
+            'lateFine' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $totalBill = collect($validated['feeItems'])->sum('amount');
+        $waiver = (float) ($validated['waiverDiscount'] ?? 0);
+        $lateFine = (float) ($validated['lateFine'] ?? 0);
+        $netPayable = max(0, $totalBill - $waiver + $lateFine);
+
+        $invoice = FeeInvoice::create([
+            'school_id' => $this->schoolId($request),
+            'branch_id' => $validated['branchId'] ?? null,
+            'receipt_number' => 'RCP-' . strtoupper(uniqid()),
+            'student_id' => $validated['studentId'],
+            'academic_year' => $validated['academicYear'] ?? date('Y'),
+            'billing_month' => $validated['billingMonth'],
+            'billing_month_bn' => $validated['billingMonthBn'] ?? null,
+            'fee_items' => $validated['feeItems'],
+            'total_bill' => $totalBill,
+            'waiver_discount' => $waiver,
+            'late_fine' => $lateFine,
+            'net_payable' => $netPayable,
+            'paid_amount' => 0,
+            'due_amount' => $netPayable,
+            'status' => 'unpaid',
+        ]);
+
+        $invoice->load(['student.academicClass', 'student.section', 'branch']);
+
+        return $this->success((new FeeInvoiceResource($invoice))->resolve(), 'Fee invoice created', 201);
+    }
+
+    public function payInvoice(Request $request, FeeInvoice $invoice): JsonResponse
+    {
+        abort_if($invoice->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'paymentMethod' => ['required', 'in:bkash,nagad,bank_transfer,cash_counter,card'],
+            'bankTransactionId' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $newPaid = min($invoice->net_payable, $invoice->paid_amount + (float) $validated['amount']);
+        $newDue = max(0, $invoice->net_payable - $newPaid);
+        $status = $newDue <= 0 ? 'paid' : 'partial';
+
+        $invoice->update([
+            'paid_amount' => $newPaid,
+            'due_amount' => $newDue,
+            'status' => $status,
+            'payment_method' => $validated['paymentMethod'],
+            'bank_transaction_id' => $validated['bankTransactionId'] ?? $invoice->bank_transaction_id,
+            'paid_at' => now(),
+        ]);
+
+        $invoice->load(['student.academicClass', 'student.section', 'branch']);
+
+        return $this->success((new FeeInvoiceResource($invoice))->resolve(), 'Payment recorded');
+    }
+
+    public function waivers(Request $request): JsonResponse
+    {
+        $query = FeeWaiver::with(['student.academicClass', 'student.branch'])
+            ->where('school_id', $this->schoolId($request));
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->query('status'));
+        }
+
+        $waivers = $query->latest()->get();
+
+        return $this->success(FeeWaiverResource::collection($waivers)->resolve(), 'Fee waivers retrieved');
+    }
+
+    public function storeWaiver(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'studentId' => ['required', 'integer', 'exists:students,id'],
+            'waiverType' => ['required', 'in:merit,sibling,teacher_child,poor_fund,special'],
+            'requestedPercentage' => ['required', 'numeric', 'min:1', 'max:100'],
+            'monthlySavingsBDT' => ['nullable', 'numeric', 'min:0'],
+            'reason' => ['required', 'string'],
+            'applicantRelation' => ['required', 'string', 'max:100'],
+        ]);
+
+        $waiver = FeeWaiver::create([
+            'school_id' => $this->schoolId($request),
+            'student_id' => $validated['studentId'],
+            'waiver_type' => $validated['waiverType'],
+            'requested_percentage' => $validated['requestedPercentage'],
+            'monthly_savings_bdt' => $validated['monthlySavingsBDT'] ?? 0,
+            'reason' => $validated['reason'],
+            'applicant_relation' => $validated['applicantRelation'],
+            'status' => 'pending',
+            'applied_date' => now()->toDateString(),
+        ]);
+
+        $waiver->load(['student.academicClass', 'student.branch']);
+
+        return $this->success((new FeeWaiverResource($waiver))->resolve(), 'Waiver application submitted', 201);
+    }
+
+    public function reviewWaiver(Request $request, FeeWaiver $waiver): JsonResponse
+    {
+        abort_if($waiver->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:approved,rejected'],
+        ]);
+
+        $waiver->update([
+            'status' => $validated['status'],
+            'reviewed_by' => $request->user()?->name ?? 'School Owner',
+        ]);
+
+        $waiver->load(['student.academicClass', 'student.branch']);
+
+        return $this->success((new FeeWaiverResource($waiver))->resolve(), "Waiver {$validated['status']}");
+    }
+}
