@@ -6,6 +6,8 @@ use App\Models\AcademicClass;
 use App\Models\AssessmentScheme;
 use App\Models\ClassSection;
 use App\Models\ExamTypeConfig;
+use App\Models\GradingScale;
+use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
 use App\Models\Teacher;
@@ -22,6 +24,114 @@ class OwnerApiTest extends TestCase
     {
         parent::setUp();
         $this->seed(OwnerDemoSeeder::class);
+    }
+
+    /**
+     * Create academic/student/exam fixtures needed for workflow tests.
+     *
+     * @return array{school: School, class9: AcademicClass, class10: AcademicClass, sec9A: ClassSection, sec10A: ClassSection, subject: Subject, teacher: Teacher, student: Student, scale: GradingScale, examType: ExamTypeConfig, scheme: AssessmentScheme}
+     */
+    private function seedAcademicFixtures(): array
+    {
+        $school = School::firstOrFail();
+
+        $teacher = Teacher::create([
+            'school_id' => $school->id,
+            'employee_id' => 'TCH-001',
+            'name' => 'Asaduzzaman Noor',
+            'category' => 'teacher',
+            'email' => 'asad@alhera.edu.bd',
+            'phone' => '+8801711111111',
+            'designation' => 'Senior Mathematics Teacher',
+            'joining_date' => '2022-01-15',
+            'basic_salary' => 35000,
+            'status' => 'active',
+        ]);
+
+        $class9 = AcademicClass::create([
+            'school_id' => $school->id,
+            'name' => 'Class 9',
+            'numeric_order' => 9,
+            'category' => 'Secondary',
+        ]);
+
+        $class10 = AcademicClass::create([
+            'school_id' => $school->id,
+            'name' => 'Class 10',
+            'numeric_order' => 10,
+            'category' => 'Secondary',
+        ]);
+
+        $sec9A = ClassSection::create([
+            'school_id' => $school->id,
+            'class_id' => $class9->id,
+            'name' => 'Section A',
+            'capacity' => 50,
+            'class_teacher_id' => $teacher->id,
+        ]);
+
+        $sec10A = ClassSection::create([
+            'school_id' => $school->id,
+            'class_id' => $class10->id,
+            'name' => 'Section A',
+            'capacity' => 45,
+        ]);
+
+        $subject = Subject::create([
+            'school_id' => $school->id,
+            'class_id' => $class9->id,
+            'name' => 'Mathematics',
+            'code' => '109',
+            'type' => 'compulsory',
+            'total_marks' => 100,
+            'pass_marks' => 33,
+        ]);
+
+        $student = Student::create([
+            'school_id' => $school->id,
+            'admission_number' => 'ADM-2026-001',
+            'roll_number' => '01',
+            'first_name' => 'Tahmid',
+            'last_name' => 'Hasan',
+            'gender' => 'male',
+            'date_of_birth' => '2011-05-12',
+            'session_year' => '2026',
+            'class_id' => $class9->id,
+            'section_id' => $sec9A->id,
+            'guardian_name' => 'Kamrul Hasan',
+            'guardian_phone' => '+8801712345678',
+            'status' => 'active',
+        ]);
+
+        $scale = GradingScale::create([
+            'school_id' => $school->id,
+            'name' => 'National Scale',
+            'is_default' => true,
+            'tiers' => [['letterGrade' => 'A+', 'gradePoint' => 5.0, 'minMark' => 80, 'maxMark' => 100]],
+        ]);
+
+        $examType = ExamTypeConfig::create([
+            'school_id' => $school->id,
+            'code' => 'ANNUAL_FINAL',
+            'name_en' => 'Annual Final Exam',
+            'category' => 'term',
+            'default_max_marks' => 100,
+        ]);
+
+        $scheme = AssessmentScheme::create([
+            'school_id' => $school->id,
+            'name' => 'Secondary Scheme',
+            'academic_session' => '2026',
+            'target_class' => 'Class 9-10',
+            'grading_scale_id' => $scale->id,
+            'is_locked' => false,
+            'weightages' => [],
+            'component_rules' => ['requireSeparatePass' => true],
+            'fourth_subject' => ['enabled' => true],
+            'grace_mark' => ['enabled' => false],
+        ]);
+
+        return compact('school', 'class9', 'class10', 'sec9A', 'sec10A', 'subject', 'teacher', 'student', 'scale', 'examType', 'scheme');
     }
 
     private function ownerToken(): string
@@ -76,7 +186,7 @@ class OwnerApiTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/v1/owner/school-profile')
             ->assertOk()
-            ->assertJsonPath('data.name', 'Al-Hera Model Academy');
+            ->assertJsonPath('data.code', 'AL-HERA-01');
 
         $this->withToken($token)
             ->postJson('/api/v1/owner/branches', [
@@ -91,12 +201,13 @@ class OwnerApiTest extends TestCase
     public function test_academics_students_promotion_and_seat_plan(): void
     {
         $token = $this->ownerToken();
-        $class9 = AcademicClass::where('name', 'Class 9')->firstOrFail();
-        $class10 = AcademicClass::where('name', 'Class 10')->firstOrFail();
-        $sec10A = ClassSection::where('class_id', $class10->id)->firstOrFail();
-        $subject = Subject::firstOrFail();
-        $teacher = Teacher::firstOrFail();
-        $student = Student::firstOrFail();
+        $fixtures = $this->seedAcademicFixtures();
+        $class9 = $fixtures['class9'];
+        $class10 = $fixtures['class10'];
+        $sec10A = $fixtures['sec10A'];
+        $subject = $fixtures['subject'];
+        $teacher = $fixtures['teacher'];
+        $student = $fixtures['student'];
 
         $this->withToken($token)
             ->postJson('/api/v1/academics/allocations/bulk', [
@@ -141,10 +252,11 @@ class OwnerApiTest extends TestCase
     public function test_examination_scheme_lock_and_bulk_marks(): void
     {
         $token = $this->ownerToken();
-        $scheme = AssessmentScheme::firstOrFail();
-        $student = Student::firstOrFail();
-        $subject = Subject::firstOrFail();
-        $examType = ExamTypeConfig::firstOrFail();
+        $fixtures = $this->seedAcademicFixtures();
+        $scheme = $fixtures['scheme'];
+        $student = $fixtures['student'];
+        $subject = $fixtures['subject'];
+        $examType = $fixtures['examType'];
 
         $this->withToken($token)
             ->patchJson("/api/v1/examinations/assessment-schemes/{$scheme->id}/toggle-lock")
@@ -174,7 +286,8 @@ class OwnerApiTest extends TestCase
     public function test_fees_invoice_payment_waiver_and_payroll_workflow(): void
     {
         $token = $this->ownerToken();
-        $student = Student::firstOrFail();
+        $fixtures = $this->seedAcademicFixtures();
+        $student = $fixtures['student'];
 
         $invoiceRes = $this->withToken($token)
             ->postJson('/api/v1/fees/invoices', [
@@ -217,5 +330,103 @@ class OwnerApiTest extends TestCase
             ->patchJson("/api/v1/payroll/cycles/{$cycleId}/disburse")
             ->assertOk()
             ->assertJsonPath('data.workflowStatus', 'disbursed');
+    }
+
+    public function test_owner_settings_and_role_exclusivity(): void
+    {
+        $superAdmin = User::where('email', 'superadmin@gmail.com')->firstOrFail();
+        $superToken = $superAdmin->createToken('test')->plainTextToken;
+
+        $this->withToken($superToken)
+            ->getJson('/api/v1/owner/settings')
+            ->assertStatus(403)
+            ->assertJsonPath('errorCode', 'FORBIDDEN');
+
+        $this->app['auth']->forgetGuards();
+
+        $token = $this->ownerToken();
+
+        $this->withToken($token)
+            ->getJson('/api/v1/owner/settings')
+            ->assertOk()
+            ->assertJsonPath('data.schoolProfile.schoolCode', 'AL-HERA-01')
+            ->assertJsonCount(0, 'data.workingDays')
+            ->assertJsonCount(0, 'data.holidays');
+
+        $profileRes = $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/school-profile', [
+                'nameEn' => 'Al-Hera Model School & College',
+                'division' => 'Dhaka',
+                'postCode' => '1216',
+                'logoUrl' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.nameEn', 'Al-Hera Model School & College');
+
+        $this->assertStringContainsString('/storage/school-logos/', $profileRes->json('data.logoUrl'));
+
+        $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/working-days', [
+                'workingDays' => [
+                    ['day' => 'Saturday', 'dayBn' => 'শনিবার', 'isWorking' => true, 'startTime' => '08:00', 'endTime' => '14:00'],
+                    ['day' => 'Friday', 'dayBn' => 'শুক্রবার', 'isWorking' => false, 'startTime' => '08:00', 'endTime' => '12:00'],
+                ],
+            ])
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+
+        $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/holidays', [
+                'holidays' => [[
+                    'name' => 'Victory Day',
+                    'nameBn' => 'বিজয় দিবস',
+                    'startDate' => '2026-12-16',
+                    'endDate' => '2026-12-16',
+                    'type' => 'National',
+                ]],
+            ])
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $holidayRes = $this->withToken($token)
+            ->postJson('/api/v1/owner/settings/holidays', [
+                'name' => 'Founders Day',
+                'startDate' => '2026-11-01',
+                'endDate' => '2026-11-02',
+                'type' => 'Institutional',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.days', 2);
+
+        $holidayId = $holidayRes->json('data.id');
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/owner/settings/holidays/{$holidayId}")
+            ->assertOk();
+
+        $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/personal', [
+                'name' => 'Engr. Rafiqul Islam',
+                'email' => 'owner@gmail.com',
+                'phone' => '+8801711223344',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.phone', '+8801711223344');
+
+        $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/password', [
+                'currentPassword' => 'wrongpass',
+                'newPassword' => 'newpass123',
+                'confirmPassword' => 'newpass123',
+            ])
+            ->assertStatus(422);
+
+        $this->withToken($token)
+            ->putJson('/api/v1/owner/settings/password', [
+                'currentPassword' => '12345678',
+                'newPassword' => 'newpass123',
+                'confirmPassword' => 'newpass123',
+            ])
+            ->assertOk();
     }
 }

@@ -5,14 +5,27 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:8000/api/v1" },
-    { "key": "token", "value": "" },
-    { "key": "tenantDomain", "value": "alhera.sms.local" }
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "tenantDomain",
+      "value": "alhera.sms.local"
+    }
   ],
   "auth": {
     "type": "bearer",
     "bearer": [
-      { "key": "token", "value": "{{token}}", "type": "string" }
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
     ]
   },
   "event": [
@@ -46,9 +59,16 @@
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"owner@gmail.com\",\n  \"password\": \"12345678\"\n}"
@@ -58,44 +78,76 @@
         },
         {
           "name": "Me",
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
         },
         {
           "name": "Refresh Token",
-          "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh"
+          }
         },
         {
           "name": "Logout",
-          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
         },
         {
           "name": "Forgot Password",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"owner@gmail.com\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"owner@gmail.com\"\n}"
+            },
             "url": "{{baseUrl}}/auth/password/forgot"
           }
         },
         {
           "name": "Resolve Tenant",
           "request": {
-            "auth": { "type": "noauth" },
+            "auth": {
+              "type": "noauth"
+            },
             "method": "GET",
             "url": "{{baseUrl}}/tenants/resolve?domain=alhera.sms.local"
           }
         },
         {
           "name": "Get School Settings",
-          "request": { "method": "GET", "url": "{{baseUrl}}/schools/1/settings" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/schools/1/settings"
+          }
         },
         {
           "name": "Update School Settings",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"language\": \"en\",\n  \"timezone\": \"Asia/Dhaka\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"language\": \"en\",\n  \"timezone\": \"Asia/Dhaka\"\n}"
+            },
             "url": "{{baseUrl}}/schools/1/settings"
           }
         }
@@ -104,25 +156,65 @@
     {
       "name": "2. Dashboard, School Profile & Branches",
       "item": [
-        { "name": "Dashboard Metrics", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/metrics" } },
-        { "name": "Dashboard Activities", "request": { "method": "GET", "url": "{{baseUrl}}/dashboard/activities" } },
-        { "name": "Get School Profile", "request": { "method": "GET", "url": "{{baseUrl}}/owner/school-profile" } },
+        {
+          "name": "Dashboard Metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/metrics"
+          }
+        },
+        {
+          "name": "Dashboard Activities",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/dashboard/activities"
+          }
+        },
+        {
+          "name": "Get School Profile",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/owner/school-profile"
+          }
+        },
         {
           "name": "Update School Profile",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Al-Hera Model Academy\",\n  \"phone\": \"+8801711000001\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Al-Hera Model Academy\",\n  \"phone\": \"+8801711000001\"\n}"
+            },
             "url": "{{baseUrl}}/owner/school-profile"
           }
         },
-        { "name": "List Branches", "request": { "method": "GET", "url": "{{baseUrl}}/owner/branches" } },
+        {
+          "name": "List Branches",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/owner/branches"
+          }
+        },
         {
           "name": "Create Branch",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Uttara Campus\",\n  \"nameBn\": \"উত্তরা ক্যাম্পাস\",\n  \"code\": \"UTT-02\",\n  \"isMain\": false\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Uttara Campus\",\n  \"nameBn\": \"উত্তরা ক্যাম্পাস\",\n  \"code\": \"UTT-02\",\n  \"isMain\": false\n}"
+            },
             "url": "{{baseUrl}}/owner/branches"
           }
         },
@@ -130,65 +222,155 @@
           "name": "Update Branch",
           "request": {
             "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Uttara Campus Updated\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Uttara Campus Updated\"\n}"
+            },
             "url": "{{baseUrl}}/owner/branches/1"
           }
         },
-        { "name": "Delete Branch", "request": { "method": "DELETE", "url": "{{baseUrl}}/owner/branches/2" } }
+        {
+          "name": "Delete Branch",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/owner/branches/2"
+          }
+        }
       ]
     },
     {
       "name": "3. Academics",
       "item": [
-        { "name": "List Sessions", "request": { "method": "GET", "url": "{{baseUrl}}/academics/sessions" } },
+        {
+          "name": "List Sessions",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/academics/sessions"
+          }
+        },
         {
           "name": "Create Session",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"2027\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-12-31\",\n  \"isCurrent\": false\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"2027\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-12-31\",\n  \"isCurrent\": false\n}"
+            },
             "url": "{{baseUrl}}/academics/sessions"
           }
         },
-        { "name": "Set Current Session", "request": { "method": "PATCH", "url": "{{baseUrl}}/academics/sessions/1/set-current" } },
-        { "name": "List Classes", "request": { "method": "GET", "url": "{{baseUrl}}/academics/classes" } },
+        {
+          "name": "Set Current Session",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/academics/sessions/1/set-current"
+          }
+        },
+        {
+          "name": "List Classes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/academics/classes"
+          }
+        },
         {
           "name": "Create Class",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Class 8\",\n  \"nameBn\": \"অষ্টম শ্রেণি\",\n  \"numericOrder\": 8,\n  \"category\": \"Secondary\",\n  \"group\": \"General\",\n  \"tuitionFeeDefault\": 2200\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Class 8\",\n  \"nameBn\": \"অষ্টম শ্রেণি\",\n  \"numericOrder\": 8,\n  \"category\": \"Secondary\",\n  \"group\": \"General\",\n  \"tuitionFeeDefault\": 2200\n}"
+            },
             "url": "{{baseUrl}}/academics/classes"
           }
         },
-        { "name": "List Sections", "request": { "method": "GET", "url": "{{baseUrl}}/academics/sections?classId=1" } },
+        {
+          "name": "List Sections",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/academics/sections?classId=1"
+          }
+        },
         {
           "name": "Create Section",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"classId\": 1,\n  \"name\": \"Section B\",\n  \"nameBn\": \"মেঘনা\",\n  \"roomNumber\": \"Room 302\",\n  \"capacity\": 45\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": 1,\n  \"name\": \"Section B\",\n  \"nameBn\": \"মেঘনা\",\n  \"roomNumber\": \"Room 302\",\n  \"capacity\": 45\n}"
+            },
             "url": "{{baseUrl}}/academics/sections"
           }
         },
-        { "name": "List Subjects", "request": { "method": "GET", "url": "{{baseUrl}}/academics/subjects?classId=1" } },
+        {
+          "name": "List Subjects",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/academics/subjects?classId=1"
+          }
+        },
         {
           "name": "Create Subject",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"classId\": 1,\n  \"name\": \"Physics\",\n  \"nameBn\": \"পদার্থবিজ্ঞান\",\n  \"code\": \"136\",\n  \"type\": \"compulsory\",\n  \"totalMarks\": 100,\n  \"passMarks\": 33,\n  \"cqMarks\": 50,\n  \"mcqMarks\": 25,\n  \"practicalMarks\": 25\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": 1,\n  \"name\": \"Physics\",\n  \"nameBn\": \"পদার্থবিজ্ঞান\",\n  \"code\": \"136\",\n  \"type\": \"compulsory\",\n  \"totalMarks\": 100,\n  \"passMarks\": 33,\n  \"cqMarks\": 50,\n  \"mcqMarks\": 25,\n  \"practicalMarks\": 25\n}"
+            },
             "url": "{{baseUrl}}/academics/subjects"
           }
         },
-        { "name": "List Teacher Allocations", "request": { "method": "GET", "url": "{{baseUrl}}/academics/allocations" } },
+        {
+          "name": "List Teacher Allocations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/academics/allocations"
+          }
+        },
         {
           "name": "Bulk Save Allocations",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"allocations\": [\n    {\n      \"sessionId\": \"2026\",\n      \"classId\": 1,\n      \"sectionId\": 1,\n      \"subjectId\": 1,\n      \"teacherId\": 1,\n      \"periodsPerWeek\": 6\n    }\n  ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"allocations\": [\n    {\n      \"sessionId\": \"2026\",\n      \"classId\": 1,\n      \"sectionId\": 1,\n      \"subjectId\": 1,\n      \"teacherId\": 1,\n      \"periodsPerWeek\": 6\n    }\n  ]\n}"
+            },
             "url": "{{baseUrl}}/academics/allocations/bulk"
           }
         }
@@ -197,14 +379,34 @@
     {
       "name": "4. Students & Seat Plan",
       "item": [
-        { "name": "List Students", "request": { "method": "GET", "url": "{{baseUrl}}/students" } },
-        { "name": "Get Student Detail", "request": { "method": "GET", "url": "{{baseUrl}}/students/1" } },
+        {
+          "name": "List Students",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "Get Student Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/students/1"
+          }
+        },
         {
           "name": "Admit Student",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"admissionNumber\": \"ADM-2026-002\",\n  \"rollNumber\": \"02\",\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"gender\": \"female\",\n  \"dateOfBirth\": \"2011-08-20\",\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"guardianName\": \"Tariqul Islam\",\n  \"guardianPhone\": \"+8801712345679\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"admissionNumber\": \"ADM-2026-002\",\n  \"rollNumber\": \"02\",\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"gender\": \"female\",\n  \"dateOfBirth\": \"2011-08-20\",\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"guardianName\": \"Tariqul Islam\",\n  \"guardianPhone\": \"+8801712345679\"\n}"
+            },
             "url": "{{baseUrl}}/students"
           }
         },
@@ -212,25 +414,59 @@
           "name": "Promote Students (Bulk)",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"targetSessionYear\": \"2027\",\n  \"candidates\": [\n    {\n      \"studentId\": 1,\n      \"action\": \"promote\",\n      \"targetClassId\": 2,\n      \"targetSectionId\": 2,\n      \"targetRoll\": \"01\",\n      \"gpa\": 5.0\n    }\n  ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetSessionYear\": \"2027\",\n  \"candidates\": [\n    {\n      \"studentId\": 1,\n      \"action\": \"promote\",\n      \"targetClassId\": 2,\n      \"targetSectionId\": 2,\n      \"targetRoll\": \"01\",\n      \"gpa\": 5.0\n    }\n  ]\n}"
+            },
             "url": "{{baseUrl}}/students/promote"
           }
         },
-        { "name": "Generate Seat Plan", "request": { "method": "GET", "url": "{{baseUrl}}/seat-plan?classId=1&examName=1st%20Term%20Exam%202026" } }
+        {
+          "name": "Generate Seat Plan",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/seat-plan?classId=1&examName=1st%20Term%20Exam%202026"
+          }
+        }
       ]
     },
     {
       "name": "5. Teachers & Staff",
       "item": [
-        { "name": "List Teachers", "request": { "method": "GET", "url": "{{baseUrl}}/teachers" } },
-        { "name": "Get Teacher Detail", "request": { "method": "GET", "url": "{{baseUrl}}/teachers/1" } },
+        {
+          "name": "List Teachers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/teachers"
+          }
+        },
+        {
+          "name": "Get Teacher Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/teachers/1"
+          }
+        },
         {
           "name": "Create Teacher",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"employeeId\": \"TCH-002\",\n  \"name\": \"Farhana Yasmin\",\n  \"category\": \"teacher\",\n  \"email\": \"farhana@alhera.edu.bd\",\n  \"phone\": \"+8801711223344\",\n  \"designation\": \"Assistant Teacher\",\n  \"department\": \"English\",\n  \"joiningDate\": \"2026-01-10\",\n  \"basicSalary\": 28000\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"employeeId\": \"TCH-002\",\n  \"name\": \"Farhana Yasmin\",\n  \"category\": \"teacher\",\n  \"email\": \"farhana@alhera.edu.bd\",\n  \"phone\": \"+8801711223344\",\n  \"designation\": \"Assistant Teacher\",\n  \"department\": \"English\",\n  \"joiningDate\": \"2026-01-10\",\n  \"basicSalary\": 28000\n}"
+            },
             "url": "{{baseUrl}}/teachers"
           }
         }
@@ -239,17 +475,55 @@
     {
       "name": "6. Examinations",
       "item": [
-        { "name": "List Grading Scales", "request": { "method": "GET", "url": "{{baseUrl}}/examinations/grading-scales" } },
-        { "name": "List Exam Types", "request": { "method": "GET", "url": "{{baseUrl}}/examinations/exam-types" } },
-        { "name": "List Assessment Schemes", "request": { "method": "GET", "url": "{{baseUrl}}/examinations/assessment-schemes" } },
-        { "name": "Toggle Assessment Scheme Lock", "request": { "method": "PATCH", "url": "{{baseUrl}}/examinations/assessment-schemes/1/toggle-lock" } },
-        { "name": "List Marks", "request": { "method": "GET", "url": "{{baseUrl}}/examinations/marks?classId=1&sectionId=1&subjectId=1&examTypeId=1" } },
+        {
+          "name": "List Grading Scales",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/examinations/grading-scales"
+          }
+        },
+        {
+          "name": "List Exam Types",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/examinations/exam-types"
+          }
+        },
+        {
+          "name": "List Assessment Schemes",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/examinations/assessment-schemes"
+          }
+        },
+        {
+          "name": "Toggle Assessment Scheme Lock",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/examinations/assessment-schemes/1/toggle-lock"
+          }
+        },
+        {
+          "name": "List Marks",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/examinations/marks?classId=1&sectionId=1&subjectId=1&examTypeId=1"
+          }
+        },
         {
           "name": "Bulk Save Marks",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"subjectId\": 1,\n  \"examTypeId\": 1,\n  \"entries\": [\n    {\n      \"studentId\": 1,\n      \"cqObtained\": 62,\n      \"mcqObtained\": 26,\n      \"isAbsent\": false\n    }\n  ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"subjectId\": 1,\n  \"examTypeId\": 1,\n  \"entries\": [\n    {\n      \"studentId\": 1,\n      \"cqObtained\": 62,\n      \"mcqObtained\": 26,\n      \"isAbsent\": false\n    }\n  ]\n}"
+            },
             "url": "{{baseUrl}}/examinations/marks/bulk"
           }
         }
@@ -258,25 +532,65 @@
     {
       "name": "7. Fees & Waivers",
       "item": [
-        { "name": "List Fee Structures", "request": { "method": "GET", "url": "{{baseUrl}}/fees/structures" } },
+        {
+          "name": "List Fee Structures",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fees/structures"
+          }
+        },
         {
           "name": "Create Fee Structure",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Exam Fee\",\n  \"category\": \"exam\",\n  \"frequency\": \"per_term\",\n  \"classApplicability\": [\"all\"],\n  \"amount\": 500\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Exam Fee\",\n  \"category\": \"exam\",\n  \"frequency\": \"per_term\",\n  \"classApplicability\": [\"all\"],\n  \"amount\": 500\n}"
+            },
             "url": "{{baseUrl}}/fees/structures"
           }
         },
-        { "name": "Fee Financial Summary", "request": { "method": "GET", "url": "{{baseUrl}}/fees/summary" } },
-        { "name": "List Collections", "request": { "method": "GET", "url": "{{baseUrl}}/fees/collections" } },
-        { "name": "List Due Balances", "request": { "method": "GET", "url": "{{baseUrl}}/fees/dues" } },
+        {
+          "name": "Fee Financial Summary",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fees/summary"
+          }
+        },
+        {
+          "name": "List Collections",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fees/collections"
+          }
+        },
+        {
+          "name": "List Due Balances",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fees/dues"
+          }
+        },
         {
           "name": "Create Invoice",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"studentId\": 1,\n  \"billingMonth\": \"November 2026\",\n  \"feeItems\": [\n    { \"title\": \"Monthly Tuition Fee\", \"amount\": 2400 }\n  ]\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": 1,\n  \"billingMonth\": \"November 2026\",\n  \"feeItems\": [\n    { \"title\": \"Monthly Tuition Fee\", \"amount\": 2400 }\n  ]\n}"
+            },
             "url": "{{baseUrl}}/fees/invoices"
           }
         },
@@ -284,18 +598,40 @@
           "name": "Pay Invoice",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"amount\": 2400,\n  \"paymentMethod\": \"bkash\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 2400,\n  \"paymentMethod\": \"bkash\"\n}"
+            },
             "url": "{{baseUrl}}/fees/invoices/1/pay"
           }
         },
-        { "name": "List Waivers", "request": { "method": "GET", "url": "{{baseUrl}}/fees/waivers" } },
+        {
+          "name": "List Waivers",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fees/waivers"
+          }
+        },
         {
           "name": "Submit Waiver",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"studentId\": 1,\n  \"waiverType\": \"merit\",\n  \"requestedPercentage\": 50,\n  \"monthlySavingsBDT\": 1200,\n  \"reason\": \"Top scorer in annual exam\",\n  \"applicantRelation\": \"Father\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": 1,\n  \"waiverType\": \"merit\",\n  \"requestedPercentage\": 50,\n  \"monthlySavingsBDT\": 1200,\n  \"reason\": \"Top scorer in annual exam\",\n  \"applicantRelation\": \"Father\"\n}"
+            },
             "url": "{{baseUrl}}/fees/waivers"
           }
         },
@@ -303,8 +639,16 @@
           "name": "Review Waiver (Approve/Reject)",
           "request": {
             "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"status\": \"approved\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"approved\"\n}"
+            },
             "url": "{{baseUrl}}/fees/waivers/1/review"
           }
         }
@@ -313,29 +657,203 @@
     {
       "name": "8. Payroll",
       "item": [
-        { "name": "List Salary Grades", "request": { "method": "GET", "url": "{{baseUrl}}/payroll/grades" } },
+        {
+          "name": "List Salary Grades",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payroll/grades"
+          }
+        },
         {
           "name": "Create Salary Grade",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"gradeCode\": \"GRADE-02\",\n  \"title\": \"Assistant Teacher Grade\",\n  \"applicableRoles\": [\"teacher\"],\n  \"basicSalary\": 25000,\n  \"houseRentAllowance\": 5000,\n  \"medicalAllowance\": 1500,\n  \"pfDeductionPercentage\": 5\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"gradeCode\": \"GRADE-02\",\n  \"title\": \"Assistant Teacher Grade\",\n  \"applicableRoles\": [\"teacher\"],\n  \"basicSalary\": 25000,\n  \"houseRentAllowance\": 5000,\n  \"medicalAllowance\": 1500,\n  \"pfDeductionPercentage\": 5\n}"
+            },
             "url": "{{baseUrl}}/payroll/grades"
           }
         },
-        { "name": "List Payroll Cycles", "request": { "method": "GET", "url": "{{baseUrl}}/payroll/cycles" } },
+        {
+          "name": "List Payroll Cycles",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payroll/cycles"
+          }
+        },
         {
           "name": "Generate Payroll Cycle",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"month\": \"November 2026\",\n  \"monthBn\": \"নভেম্বর ২০২৬\",\n  \"cycleCode\": \"PRL-2026-11\"\n}" },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"month\": \"November 2026\",\n  \"monthBn\": \"নভেম্বর ২০২৬\",\n  \"cycleCode\": \"PRL-2026-11\"\n}"
+            },
             "url": "{{baseUrl}}/payroll/cycles/generate"
           }
         },
-        { "name": "Get Payroll Cycle Detail", "request": { "method": "GET", "url": "{{baseUrl}}/payroll/cycles/1" } },
-        { "name": "Approve Payroll Cycle", "request": { "method": "PATCH", "url": "{{baseUrl}}/payroll/cycles/1/approve" } },
-        { "name": "Disburse Payroll Cycle", "request": { "method": "PATCH", "url": "{{baseUrl}}/payroll/cycles/1/disburse" } }
+        {
+          "name": "Get Payroll Cycle Detail",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/payroll/cycles/1"
+          }
+        },
+        {
+          "name": "Approve Payroll Cycle",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/payroll/cycles/1/approve"
+          }
+        },
+        {
+          "name": "Disburse Payroll Cycle",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/payroll/cycles/1/disburse"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Owner Settings (Owner Only)",
+      "item": [
+        {
+          "name": "Get All Owner Settings",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/owner/settings"
+          }
+        },
+        {
+          "name": "1. Update School Profile & Logo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nameEn\": \"Al-Hera Model School & College\",\n  \"nameBn\": \"আল-হেরা মডেল স্কুল অ্যান্ড কলেজ\",\n  \"eiin\": \"134210\",\n  \"schoolCode\": \"AL-HERA-01\",\n  \"establishedYear\": \"1998\",\n  \"educationBoard\": \"Dhaka Education Board\",\n  \"institutionType\": \"Co-Education (Primary to Higher Secondary)\",\n  \"division\": \"Dhaka\",\n  \"district\": \"Dhaka\",\n  \"upazila\": \"Mirpur\",\n  \"postCode\": \"1216\",\n  \"address\": \"House #14, Road #07, Mirpur, Dhaka-1216\",\n  \"primaryPhone\": \"+880 1712-345678\",\n  \"hotlinePhone\": \"+880 1987-654321\",\n  \"officialEmail\": \"info@alhera.edu.bd\",\n  \"websiteUrl\": \"https://alheraschool.edu.bd\",\n  \"logoUrl\": \"/images/school-logo.svg\"\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/school-profile"
+          }
+        },
+        {
+          "name": "2. Update Working Days & Shift Hours",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"workingDays\": [\n    { \"day\": \"Saturday\", \"dayBn\": \"শনিবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"14:00\" },\n    { \"day\": \"Sunday\", \"dayBn\": \"রবিবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"14:00\" },\n    { \"day\": \"Monday\", \"dayBn\": \"সোমবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"14:00\" },\n    { \"day\": \"Tuesday\", \"dayBn\": \"মঙ্গলবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"14:00\" },\n    { \"day\": \"Wednesday\", \"dayBn\": \"বুধবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"14:00\" },\n    { \"day\": \"Thursday\", \"dayBn\": \"বৃহস্পতিবার\", \"isWorking\": true, \"startTime\": \"08:00\", \"endTime\": \"13:30\" },\n    { \"day\": \"Friday\", \"dayBn\": \"শুক্রবার\", \"isWorking\": false, \"startTime\": \"08:00\", \"endTime\": \"12:00\" }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/working-days"
+          }
+        },
+        {
+          "name": "3. Sync Academic Holidays",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"holidays\": [\n    {\n      \"name\": \"Independence & National Day\",\n      \"nameBn\": \"স্বাধীনতা ও জাতীয় দিবস (২৬ মার্চ)\",\n      \"startDate\": \"2026-03-26\",\n      \"endDate\": \"2026-03-26\",\n      \"type\": \"National\"\n    },\n    {\n      \"name\": \"Victory Day\",\n      \"nameBn\": \"মহান বিজয় দিবস (১৬ ডিসেম্বর)\",\n      \"startDate\": \"2026-12-16\",\n      \"endDate\": \"2026-12-16\",\n      \"type\": \"National\"\n    }\n  ]\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/holidays"
+          }
+        },
+        {
+          "name": "Add Academic Holiday",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Special Founder's Day\",\n  \"nameBn\": \"প্রতিষ্ঠান প্রতিষ্ঠাবার্ষিকী\",\n  \"startDate\": \"2026-11-15\",\n  \"endDate\": \"2026-11-15\",\n  \"type\": \"Institutional\"\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/holidays"
+          }
+        },
+        {
+          "name": "Delete Academic Holiday",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/owner/settings/holidays/1"
+          }
+        },
+        {
+          "name": "Update Personal Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Engr. Rafiqul Islam (School Owner)\",\n  \"email\": \"owner@gmail.com\",\n  \"phone\": \"+880 1711-223344\"\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/personal"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"12345678\",\n  \"newPassword\": \"12345678\",\n  \"confirmPassword\": \"12345678\"\n}"
+            },
+            "url": "{{baseUrl}}/owner/settings/password"
+          }
+        },
+        {
+          "name": "Revoke Active Session",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/owner/settings/sessions/1"
+          }
+        }
       ]
     }
   ]

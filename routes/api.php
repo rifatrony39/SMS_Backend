@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Owner\ClassSectionController;
 use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ExaminationController;
 use App\Http\Controllers\Api\V1\Owner\FeeController;
+use App\Http\Controllers\Api\V1\Owner\OwnerSettingsController;
 use App\Http\Controllers\Api\V1\Owner\PayrollController;
 use App\Http\Controllers\Api\V1\Owner\SchoolProfileController;
 use App\Http\Controllers\Api\V1\Owner\SeatPlanController;
@@ -106,6 +107,20 @@ Route::prefix('v1')->group(function (): void {
                 Route::patch('cycles/{cycle}/approve', [PayrollController::class, 'approveCycle']);
                 Route::patch('cycles/{cycle}/disburse', [PayrollController::class, 'disburseCycle']);
             });
+        });
+
+        // Exclusively School Owner Settings (no other role will ever have access)
+        Route::middleware(['role:school_owner'])->prefix('owner/settings')->group(function (): void {
+            Route::get('/', [OwnerSettingsController::class, 'index']);
+            Route::put('/school', [OwnerSettingsController::class, 'updateSchool']);
+            Route::put('/school-profile', [OwnerSettingsController::class, 'updateSchoolProfile']);
+            Route::put('/working-days', [OwnerSettingsController::class, 'updateWorkingDays']);
+            Route::put('/holidays', [OwnerSettingsController::class, 'syncHolidays']);
+            Route::post('/holidays', [OwnerSettingsController::class, 'storeHoliday']);
+            Route::delete('/holidays/{holiday}', [OwnerSettingsController::class, 'destroyHoliday']);
+            Route::put('/personal', [OwnerSettingsController::class, 'updatePersonal']);
+            Route::put('/password', [OwnerSettingsController::class, 'updatePassword']);
+            Route::delete('/sessions/{tokenId}', [OwnerSettingsController::class, 'revokeSession']);
         });
     });
 });
