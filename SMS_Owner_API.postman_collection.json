@@ -303,6 +303,22 @@
           }
         },
         {
+          "name": "Toggle Class Active/Inactive",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+            "url": "{{baseUrl}}/academics/classes/1/status"
+          }
+        },
+        {
+          "name": "Delete Class",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/academics/classes/1"
+          }
+        },
+        {
           "name": "List Sections",
           "request": {
             "method": "GET",
@@ -324,6 +340,22 @@
               "raw": "{\n  \"classId\": 1,\n  \"name\": \"Section B\",\n  \"nameBn\": \"মেঘনা\",\n  \"roomNumber\": \"Room 302\",\n  \"capacity\": 45\n}"
             },
             "url": "{{baseUrl}}/academics/sections"
+          }
+        },
+        {
+          "name": "Toggle Section Active/Inactive",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+            "url": "{{baseUrl}}/academics/sections/1/status"
+          }
+        },
+        {
+          "name": "Delete Section",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/academics/sections/1"
           }
         },
         {

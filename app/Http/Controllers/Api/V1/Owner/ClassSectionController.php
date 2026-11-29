@@ -21,6 +21,9 @@ class ClassSectionController extends Controller
         if ($request->filled('classId')) {
             $query->where('class_id', $request->query('classId'));
         }
+        if ($request->filled('isActive')) {
+            $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
+        }
 
         $sections = $query->orderBy('class_id')->orderBy('name')->get();
 
@@ -36,6 +39,7 @@ class ClassSectionController extends Controller
             'roomNumber' => ['nullable', 'string', 'max:50'],
             'capacity' => ['required', 'integer', 'min:1'],
             'classTeacherId' => ['nullable', 'integer', 'exists:teachers,id'],
+            'isActive' => ['nullable', 'boolean'],
         ]);
 
         $section = ClassSection::create([
@@ -46,6 +50,7 @@ class ClassSectionController extends Controller
             'room_number' => $validated['roomNumber'] ?? null,
             'capacity' => $validated['capacity'],
             'class_teacher_id' => $validated['classTeacherId'] ?? null,
+            'is_active' => $validated['isActive'] ?? true,
         ]);
 
         return $this->success((new ClassSectionResource($section))->resolve(), 'Section created', 201);
@@ -69,6 +74,7 @@ class ClassSectionController extends Controller
             'roomNumber' => ['sometimes', 'nullable', 'string', 'max:50'],
             'capacity' => ['sometimes', 'integer', 'min:1'],
             'classTeacherId' => ['sometimes', 'nullable', 'integer', 'exists:teachers,id'],
+            'isActive' => ['sometimes', 'boolean'],
         ]);
 
         $section->update([
@@ -78,9 +84,28 @@ class ClassSectionController extends Controller
             'room_number' => array_key_exists('roomNumber', $validated) ? $validated['roomNumber'] : $section->room_number,
             'capacity' => $validated['capacity'] ?? $section->capacity,
             'class_teacher_id' => array_key_exists('classTeacherId', $validated) ? $validated['classTeacherId'] : $section->class_teacher_id,
+            'is_active' => $validated['isActive'] ?? $section->is_active,
         ]);
 
         return $this->success((new ClassSectionResource($section))->resolve(), 'Section updated');
+    }
+
+    public function toggleStatus(Request $request, ClassSection $section): JsonResponse
+    {
+        abort_if($section->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'isActive' => ['sometimes', 'boolean'],
+        ]);
+
+        $section->update([
+            'is_active' => $validated['isActive'] ?? ! $section->is_active,
+        ]);
+
+        return $this->success(
+            (new ClassSectionResource($section))->resolve(),
+            $section->is_active ? 'Section activated' : 'Section deactivated'
+        );
     }
 
     public function destroy(Request $request, ClassSection $section): JsonResponse

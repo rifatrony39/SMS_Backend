@@ -51,7 +51,9 @@ Route::prefix('v1')->group(function (): void {
                 Route::apiResource('sessions', AcademicSessionController::class)->except(['show']);
                 Route::patch('sessions/{session}/set-current', [AcademicSessionController::class, 'setCurrent']);
                 Route::apiResource('classes', AcademicClassController::class)->parameters(['classes' => 'academicClass']);
+                Route::patch('classes/{academicClass}/status', [AcademicClassController::class, 'toggleStatus']);
                 Route::apiResource('sections', ClassSectionController::class);
+                Route::patch('sections/{section}/status', [ClassSectionController::class, 'toggleStatus']);
                 Route::apiResource('subjects', SubjectController::class);
                 Route::get('allocations', [SubjectAllocationController::class, 'index']);
                 Route::post('allocations/bulk', [SubjectAllocationController::class, 'bulkSave']);

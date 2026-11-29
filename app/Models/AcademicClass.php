@@ -20,6 +20,7 @@ class AcademicClass extends Model
         'group',
         'tuition_fee_default',
         'description',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -27,6 +28,7 @@ class AcademicClass extends Model
         return [
             'numeric_order' => 'integer',
             'tuition_fee_default' => 'float',
+            'is_active' => 'boolean',
         ];
     }
 

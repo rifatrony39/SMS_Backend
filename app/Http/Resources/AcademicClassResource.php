@@ -21,6 +21,7 @@ class AcademicClassResource extends JsonResource
             'group' => $this->group,
             'tuitionFeeDefault' => $this->tuition_fee_default,
             'description' => $this->description,
+            'isActive' => (bool) $this->is_active,
         ];
     }
 }

@@ -18,12 +18,14 @@ class ClassSection extends Model
         'room_number',
         'capacity',
         'class_teacher_id',
+        'is_active',
     ];
 
     protected function casts(): array
     {
         return [
             'capacity' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 

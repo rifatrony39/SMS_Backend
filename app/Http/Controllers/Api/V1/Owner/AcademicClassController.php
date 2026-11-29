@@ -16,9 +16,13 @@ class AcademicClassController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $classes = AcademicClass::where('school_id', $this->schoolId($request))
-            ->orderBy('numeric_order')
-            ->get();
+        $query = AcademicClass::where('school_id', $this->schoolId($request));
+
+        if ($request->filled('isActive')) {
+            $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
+        }
+
+        $classes = $query->orderByDesc('id')->get();
 
         return $this->success(AcademicClassResource::collection($classes)->resolve(), 'Classes retrieved');
     }
@@ -33,6 +37,7 @@ class AcademicClassController extends Controller
             'group' => ['nullable', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['nullable', 'numeric', 'min:0'],
             'description' => ['nullable', 'string'],
+            'isActive' => ['nullable', 'boolean'],
         ]);
 
         $cls = AcademicClass::create([
@@ -44,6 +49,7 @@ class AcademicClassController extends Controller
             'group' => $validated['group'] ?? null,
             'tuition_fee_default' => $validated['tuitionFeeDefault'] ?? null,
             'description' => $validated['description'] ?? null,
+            'is_active' => $validated['isActive'] ?? true,
         ]);
 
         return $this->success((new AcademicClassResource($cls))->resolve(), 'Class created', 201);
@@ -68,6 +74,7 @@ class AcademicClassController extends Controller
             'group' => ['sometimes', 'nullable', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'description' => ['sometimes', 'nullable', 'string'],
+            'isActive' => ['sometimes', 'boolean'],
         ]);
 
         $academicClass->update([
@@ -78,9 +85,28 @@ class AcademicClassController extends Controller
             'group' => array_key_exists('group', $validated) ? $validated['group'] : $academicClass->group,
             'tuition_fee_default' => array_key_exists('tuitionFeeDefault', $validated) ? $validated['tuitionFeeDefault'] : $academicClass->tuition_fee_default,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $academicClass->description,
+            'is_active' => $validated['isActive'] ?? $academicClass->is_active,
         ]);
 
         return $this->success((new AcademicClassResource($academicClass))->resolve(), 'Class updated');
+    }
+
+    public function toggleStatus(Request $request, AcademicClass $academicClass): JsonResponse
+    {
+        abort_if($academicClass->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'isActive' => ['sometimes', 'boolean'],
+        ]);
+
+        $academicClass->update([
+            'is_active' => $validated['isActive'] ?? ! $academicClass->is_active,
+        ]);
+
+        return $this->success(
+            (new AcademicClassResource($academicClass))->resolve(),
+            $academicClass->is_active ? 'Class activated' : 'Class deactivated'
+        );
     }
 
     public function destroy(Request $request, AcademicClass $academicClass): JsonResponse

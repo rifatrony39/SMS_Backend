@@ -20,6 +20,7 @@ class ClassSectionResource extends JsonResource
             'roomNumber' => $this->room_number ?? '',
             'capacity' => $this->capacity,
             'classTeacherId' => $this->class_teacher_id ? (string) $this->class_teacher_id : null,
+            'isActive' => (bool) $this->is_active,
         ];
     }
 }

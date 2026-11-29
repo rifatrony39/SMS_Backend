@@ -505,4 +505,46 @@ class OwnerApiTest extends TestCase
             ->assertJsonPath('data.isTeacher', false)
             ->assertJsonPath('data.role', 'accountant');
     }
+
+    public function test_class_and_section_status_toggle_and_delete_preserves_students(): void
+    {
+        $token = $this->ownerToken();
+        $fixtures = $this->seedAcademicFixtures();
+        $class9 = $fixtures['class9'];
+        $sec9A = $fixtures['sec9A'];
+        $student = $fixtures['student'];
+
+        // Toggle section inactive & back active
+        $this->withToken($token)
+            ->patchJson("/api/v1/academics/sections/{$sec9A->id}/status", ['isActive' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isActive', false);
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/academics/sections/{$sec9A->id}/status")
+            ->assertOk()
+            ->assertJsonPath('data.isActive', true);
+
+        // Toggle class inactive
+        $this->withToken($token)
+            ->patchJson("/api/v1/academics/classes/{$class9->id}/status", ['isActive' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isActive', false);
+
+        // Delete section: section is deleted, student remains intact with section_id = null
+        $this->withToken($token)
+            ->deleteJson("/api/v1/academics/sections/{$sec9A->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('class_sections', ['id' => $sec9A->id]);
+        $this->assertDatabaseHas('students', ['id' => $student->id, 'section_id' => null]);
+
+        // Delete class: class is deleted, student remains intact with class_id = null
+        $this->withToken($token)
+            ->deleteJson("/api/v1/academics/classes/{$class9->id}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('academic_classes', ['id' => $class9->id]);
+        $this->assertDatabaseHas('students', ['id' => $student->id, 'class_id' => null]);
+    }
 }
