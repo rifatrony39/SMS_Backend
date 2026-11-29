@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/seat-plan', [SeatPlanController::class, 'index']);
 
             // Teachers & Staff
+            Route::patch('/teachers/{teacher}/roles', [TeacherController::class, 'updateRoles']);
             Route::apiResource('/teachers', TeacherController::class);
 
             // Examinations

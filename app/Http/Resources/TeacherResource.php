@@ -17,8 +17,12 @@ class TeacherResource extends JsonResource
             'employeeId' => $this->employee_id,
             'name' => $this->name,
             'nameBn' => $this->name_bn,
-            'photoUrl' => $this->photo_url,
+            'photoUrl' => $this->resolvePhotoUrl($request),
             'category' => $this->category,
+            'isTeacher' => (bool) $this->is_teacher,
+            'role' => $this->role ?? 'teacher',
+            'permissions' => $this->permissions ?? [],
+            'initialPassword' => $this->when($request->user()?->role === 'school_owner', $this->initial_password),
             'email' => $this->email,
             'phone' => $this->phone,
             'gender' => $this->gender,
@@ -48,5 +52,18 @@ class TeacherResource extends JsonResource
             'status' => $this->status,
             'createdAt' => $this->created_at?->toISOString(),
         ];
+    }
+
+    private function resolvePhotoUrl(Request $request): ?string
+    {
+        if (! $this->photo_url) {
+            return null;
+        }
+
+        if (str_starts_with($this->photo_url, 'http://') || str_starts_with($this->photo_url, 'https://')) {
+            return $this->photo_url;
+        }
+
+        return $request->getSchemeAndHttpHost().'/'.ltrim($this->photo_url, '/');
     }
 }

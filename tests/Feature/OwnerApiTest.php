@@ -429,4 +429,80 @@ class OwnerApiTest extends TestCase
             ])
             ->assertOk();
     }
+
+    public function test_teacher_creation_auto_generates_employee_id_and_stores_role_and_photo(): void
+    {
+        $token = $this->ownerToken();
+        $expectedPrefix = 'TS'.now()->format('ym');
+
+        $firstRes = $this->withToken($token)
+            ->postJson('/api/v1/teachers', [
+                'name' => 'Farhana Yasmin',
+                'email' => 'farhana@alhera.edu.bd',
+                'phone' => '+8801711223344',
+                'designation' => 'Senior Teacher',
+                'isTeacher' => true,
+                'role' => 'teacher',
+                'permissions' => ['teacher'],
+                'basicSalary' => 28000,
+                'photoUrl' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.employeeId', $expectedPrefix.'001')
+            ->assertJsonPath('data.isTeacher', true)
+            ->assertJsonPath('data.role', 'teacher')
+            ->assertJsonPath('data.permissions', ['teacher']);
+
+        $this->assertStringContainsString('/storage/teacher-photos/', $firstRes->json('data.photoUrl'));
+        $generatedPassword = $firstRes->json('data.initialPassword');
+        $this->assertNotEmpty($generatedPassword);
+        $this->assertSame(10, strlen($generatedPassword));
+
+        // Teacher can log in using the auto-generated password
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'farhana@alhera.edu.bd',
+            'password' => $generatedPassword,
+        ])->assertOk()->assertJsonPath('data.user.role', 'teacher');
+
+        $this->app['auth']->forgetGuards();
+
+        // Owner can assign multiple roles via PATCH /teachers/{id}/roles or PUT /teachers/{id}
+        $teacherId = $firstRes->json('data.id');
+        $this->withToken($token)
+            ->patchJson("/api/v1/teachers/{$teacherId}/roles", [
+                'roles' => ['teacher', 'admin', 'accountant'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'teacher')
+            ->assertJsonPath('data.permissions', ['teacher', 'admin', 'accountant']);
+
+        // Super admin should NOT see initialPassword in teacher details
+        $superAdmin = User::where('email', 'superadmin@gmail.com')->firstOrFail();
+        $superToken = $superAdmin->createToken('test')->plainTextToken;
+        $this->app['auth']->forgetGuards();
+
+        $superDetailRes = $this->withToken($superToken)
+            ->getJson("/api/v1/teachers/{$teacherId}")
+            ->assertOk();
+        $this->assertArrayNotHasKey('initialPassword', $superDetailRes->json('data'));
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/teachers', [
+                'name' => 'Kamal Uddin',
+                'email' => 'kamal@alhera.edu.bd',
+                'phone' => '+8801711223355',
+                'designation' => 'Senior Accountant',
+                'isTeacher' => false,
+                'role' => 'accountant',
+                'permissions' => ['fees.*'],
+                'basicSalary' => 25000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.employeeId', $expectedPrefix.'002')
+            ->assertJsonPath('data.category', 'staff')
+            ->assertJsonPath('data.isTeacher', false)
+            ->assertJsonPath('data.role', 'accountant');
+    }
 }

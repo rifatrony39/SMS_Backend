@@ -13,11 +13,16 @@ class Teacher extends Model
     protected $fillable = [
         'school_id',
         'branch_id',
+        'user_id',
         'employee_id',
         'name',
         'name_bn',
         'photo_url',
         'category',
+        'is_teacher',
+        'role',
+        'permissions',
+        'initial_password',
         'email',
         'phone',
         'gender',
@@ -50,12 +55,20 @@ class Teacher extends Model
     protected function casts(): array
     {
         return [
+            'is_teacher' => 'boolean',
+            'permissions' => 'array',
+            'initial_password' => 'encrypted',
             'date_of_birth' => 'date:Y-m-d',
             'joining_date' => 'date:Y-m-d',
             'basic_salary' => 'float',
             'present_address' => 'array',
             'permanent_address' => 'array',
         ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function school(): BelongsTo

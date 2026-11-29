@@ -457,17 +457,18 @@
           "name": "Create Teacher",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"employeeId\": \"TCH-002\",\n  \"name\": \"Farhana Yasmin\",\n  \"category\": \"teacher\",\n  \"email\": \"farhana@alhera.edu.bd\",\n  \"phone\": \"+8801711223344\",\n  \"designation\": \"Assistant Teacher\",\n  \"department\": \"English\",\n  \"joiningDate\": \"2026-01-10\",\n  \"basicSalary\": 28000\n}"
-            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Farhana Yasmin\",\n  \"category\": \"teacher\",\n  \"isTeacher\": true,\n  \"role\": \"teacher\",\n  \"permissions\": [\"teacher\"],\n  \"email\": \"farhana@alhera.edu.bd\",\n  \"phone\": \"+8801711223344\",\n  \"designation\": \"Assistant Teacher\",\n  \"department\": \"English\",\n  \"joiningDate\": \"2026-01-10\",\n  \"basicSalary\": 28000\n}" },
             "url": "{{baseUrl}}/teachers"
+          }
+        },
+        {
+          "name": "Update Teacher Roles (Multi-Role)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"roles\": [\"teacher\", \"admin\", \"accountant\"]\n}" },
+            "url": "{{baseUrl}}/teachers/1/roles"
           }
         }
       ]
