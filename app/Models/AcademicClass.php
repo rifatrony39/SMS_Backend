@@ -18,6 +18,7 @@ class AcademicClass extends Model
         'numeric_order',
         'category',
         'group',
+        'groups',
         'tuition_fee_default',
         'description',
         'is_active',
@@ -27,6 +28,7 @@ class AcademicClass extends Model
     {
         return [
             'numeric_order' => 'integer',
+            'groups' => 'array',
             'tuition_fee_default' => 'float',
             'is_active' => 'boolean',
         ];

@@ -35,10 +35,16 @@ class AcademicClassController extends Controller
             'numericOrder' => ['required', 'integer', 'min:0'],
             'category' => ['required', 'in:Primary,Secondary,Higher Secondary'],
             'group' => ['nullable', 'in:General,Science,Business Studies,Humanities'],
+            'groups' => ['nullable', 'array'],
+            'groups.*' => ['string', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['nullable', 'numeric', 'min:0'],
             'description' => ['nullable', 'string'],
             'isActive' => ['nullable', 'boolean'],
         ]);
+
+        $groups = isset($validated['groups'])
+            ? array_values(array_unique($validated['groups']))
+            : (! empty($validated['group']) ? [$validated['group']] : []);
 
         $cls = AcademicClass::create([
             'school_id' => $this->schoolId($request),
@@ -46,7 +52,8 @@ class AcademicClassController extends Controller
             'name_bn' => $validated['nameBn'] ?? null,
             'numeric_order' => $validated['numericOrder'],
             'category' => $validated['category'],
-            'group' => $validated['group'] ?? null,
+            'group' => $groups[0] ?? null,
+            'groups' => $groups,
             'tuition_fee_default' => $validated['tuitionFeeDefault'] ?? null,
             'description' => $validated['description'] ?? null,
             'is_active' => $validated['isActive'] ?? true,
@@ -72,17 +79,27 @@ class AcademicClassController extends Controller
             'numericOrder' => ['sometimes', 'integer', 'min:0'],
             'category' => ['sometimes', 'in:Primary,Secondary,Higher Secondary'],
             'group' => ['sometimes', 'nullable', 'in:General,Science,Business Studies,Humanities'],
+            'groups' => ['sometimes', 'nullable', 'array'],
+            'groups.*' => ['string', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'description' => ['sometimes', 'nullable', 'string'],
             'isActive' => ['sometimes', 'boolean'],
         ]);
+
+        $groups = $academicClass->groups ?? ($academicClass->group ? [$academicClass->group] : []);
+        if (array_key_exists('groups', $validated)) {
+            $groups = array_values(array_unique($validated['groups'] ?? []));
+        } elseif (array_key_exists('group', $validated)) {
+            $groups = ! empty($validated['group']) ? [$validated['group']] : [];
+        }
 
         $academicClass->update([
             'name' => $validated['name'] ?? $academicClass->name,
             'name_bn' => array_key_exists('nameBn', $validated) ? $validated['nameBn'] : $academicClass->name_bn,
             'numeric_order' => $validated['numericOrder'] ?? $academicClass->numeric_order,
             'category' => $validated['category'] ?? $academicClass->category,
-            'group' => array_key_exists('group', $validated) ? $validated['group'] : $academicClass->group,
+            'group' => $groups[0] ?? null,
+            'groups' => $groups,
             'tuition_fee_default' => array_key_exists('tuitionFeeDefault', $validated) ? $validated['tuitionFeeDefault'] : $academicClass->tuition_fee_default,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $academicClass->description,
             'is_active' => $validated['isActive'] ?? $academicClass->is_active,

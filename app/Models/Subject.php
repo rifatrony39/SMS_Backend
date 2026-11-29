@@ -22,6 +22,7 @@ class Subject extends Model
         'cq_marks',
         'mcq_marks',
         'practical_marks',
+        'is_active',
     ];
 
     protected function casts(): array
@@ -32,6 +33,7 @@ class Subject extends Model
             'cq_marks' => 'integer',
             'mcq_marks' => 'integer',
             'practical_marks' => 'integer',
+            'is_active' => 'boolean',
         ];
     }
 

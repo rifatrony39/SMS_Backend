@@ -55,7 +55,9 @@ Route::prefix('v1')->group(function (): void {
                 Route::apiResource('sections', ClassSectionController::class);
                 Route::patch('sections/{section}/status', [ClassSectionController::class, 'toggleStatus']);
                 Route::apiResource('subjects', SubjectController::class);
+                Route::patch('subjects/{subject}/status', [SubjectController::class, 'toggleStatus']);
                 Route::get('allocations', [SubjectAllocationController::class, 'index']);
+                Route::post('allocations', [SubjectAllocationController::class, 'store']);
                 Route::post('allocations/bulk', [SubjectAllocationController::class, 'bulkSave']);
                 Route::delete('allocations/{allocation}', [SubjectAllocationController::class, 'destroy']);
             });

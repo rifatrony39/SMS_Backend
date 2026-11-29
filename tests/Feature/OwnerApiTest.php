@@ -210,6 +210,18 @@ class OwnerApiTest extends TestCase
         $student = $fixtures['student'];
 
         $this->withToken($token)
+            ->postJson('/api/v1/academics/allocations', [
+                'sessionId' => '2026',
+                'classId' => $class9->id,
+                'sectionId' => $student->section_id,
+                'subjectId' => $subject->id,
+                'teacherId' => $teacher->id,
+                'periodsPerWeek' => 5,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.periodsPerWeek', 5);
+
+        $this->withToken($token)
             ->postJson('/api/v1/academics/allocations/bulk', [
                 'allocations' => [[
                     'sessionId' => '2026',
@@ -514,6 +526,16 @@ class OwnerApiTest extends TestCase
         $sec9A = $fixtures['sec9A'];
         $student = $fixtures['student'];
 
+        $this->withToken($token)
+            ->postJson('/api/v1/academics/classes', [
+                'name' => 'Class 11',
+                'numericOrder' => 11,
+                'category' => 'Higher Secondary',
+                'groups' => ['Science', 'Business Studies', 'Humanities'],
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.groups', ['Science', 'Business Studies', 'Humanities']);
+
         // Toggle section inactive & back active
         $this->withToken($token)
             ->patchJson("/api/v1/academics/sections/{$sec9A->id}/status", ['isActive' => false])
@@ -546,5 +568,37 @@ class OwnerApiTest extends TestCase
 
         $this->assertDatabaseMissing('academic_classes', ['id' => $class9->id]);
         $this->assertDatabaseHas('students', ['id' => $student->id, 'class_id' => null]);
+
+        // Subject update, active/inactive toggle, and delete
+        $class10 = $fixtures['class10'];
+        $subRes = $this->withToken($token)
+            ->postJson('/api/v1/academics/subjects', [
+                'classId' => $class10->id,
+                'name' => 'Physics',
+                'code' => '136',
+                'type' => 'compulsory',
+                'totalMarks' => 100,
+                'passMarks' => 33,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.isActive', true);
+
+        $subjectId = $subRes->json('data.id');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/academics/subjects/{$subjectId}", ['name' => 'Physics 1st Paper'])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Physics 1st Paper');
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/academics/subjects/{$subjectId}/status", ['isActive' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isActive', false);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/academics/subjects/{$subjectId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('subjects', ['id' => $subjectId]);
     }
 }

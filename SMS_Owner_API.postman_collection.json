@@ -248,163 +248,253 @@
       "name": "3. Academics",
       "item": [
         {
-          "name": "List Sessions",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/academics/sessions"
-          }
-        },
-        {
-          "name": "Create Session",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+          "name": "3.1 Sessions",
+          "item": [
+            {
+              "name": "List Sessions",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/academics/sessions"
               }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"2027\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-12-31\",\n  \"isCurrent\": false\n}"
             },
-            "url": "{{baseUrl}}/academics/sessions"
-          }
-        },
-        {
-          "name": "Set Current Session",
-          "request": {
-            "method": "PATCH",
-            "url": "{{baseUrl}}/academics/sessions/1/set-current"
-          }
-        },
-        {
-          "name": "List Classes",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/academics/classes"
-          }
-        },
-        {
-          "name": "Create Class",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            {
+              "name": "Create Session",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2027\",\n  \"startDate\": \"2027-01-01\",\n  \"endDate\": \"2027-12-31\",\n  \"isCurrent\": false\n}"
+                },
+                "url": "{{baseUrl}}/academics/sessions"
               }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Class 8\",\n  \"nameBn\": \"অষ্টম শ্রেণি\",\n  \"numericOrder\": 8,\n  \"category\": \"Secondary\",\n  \"group\": \"General\",\n  \"tuitionFeeDefault\": 2200\n}"
             },
-            "url": "{{baseUrl}}/academics/classes"
-          }
-        },
-        {
-          "name": "Toggle Class Active/Inactive",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
-            "url": "{{baseUrl}}/academics/classes/1/status"
-          }
-        },
-        {
-          "name": "Delete Class",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/academics/classes/1"
-          }
-        },
-        {
-          "name": "List Sections",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/academics/sections?classId=1"
-          }
-        },
-        {
-          "name": "Create Section",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            {
+              "name": "Update Session",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"2027\",\n  \"status\": \"active\"\n}"
+                },
+                "url": "{{baseUrl}}/academics/sessions/1"
               }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"classId\": 1,\n  \"name\": \"Section B\",\n  \"nameBn\": \"মেঘনা\",\n  \"roomNumber\": \"Room 302\",\n  \"capacity\": 45\n}"
             },
-            "url": "{{baseUrl}}/academics/sections"
-          }
-        },
-        {
-          "name": "Toggle Section Active/Inactive",
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
-            "url": "{{baseUrl}}/academics/sections/1/status"
-          }
-        },
-        {
-          "name": "Delete Section",
-          "request": {
-            "method": "DELETE",
-            "url": "{{baseUrl}}/academics/sections/1"
-          }
-        },
-        {
-          "name": "List Subjects",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/academics/subjects?classId=1"
-          }
-        },
-        {
-          "name": "Create Subject",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            {
+              "name": "Set Current Session",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/academics/sessions/1/set-current"
               }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"classId\": 1,\n  \"name\": \"Physics\",\n  \"nameBn\": \"পদার্থবিজ্ঞান\",\n  \"code\": \"136\",\n  \"type\": \"compulsory\",\n  \"totalMarks\": 100,\n  \"passMarks\": 33,\n  \"cqMarks\": 50,\n  \"mcqMarks\": 25,\n  \"practicalMarks\": 25\n}"
             },
-            "url": "{{baseUrl}}/academics/subjects"
-          }
-        },
-        {
-          "name": "List Teacher Allocations",
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/academics/allocations"
-          }
-        },
-        {
-          "name": "Bulk Save Allocations",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
+            {
+              "name": "Delete Session",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/academics/sessions/1"
               }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"allocations\": [\n    {\n      \"sessionId\": \"2026\",\n      \"classId\": 1,\n      \"sectionId\": 1,\n      \"subjectId\": 1,\n      \"teacherId\": 1,\n      \"periodsPerWeek\": 6\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "3.2 Classes",
+          "item": [
+            {
+              "name": "List Classes",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/academics/classes"
+              }
             },
-            "url": "{{baseUrl}}/academics/allocations/bulk"
-          }
+            {
+              "name": "Create Class",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Class 9\",\n  \"nameBn\": \"নবম শ্রেণি\",\n  \"numericOrder\": 9,\n  \"category\": \"Secondary\",\n  \"groups\": [\"Science\", \"Business Studies\", \"Humanities\"],\n  \"tuitionFeeDefault\": 2400\n}"
+                },
+                "url": "{{baseUrl}}/academics/classes"
+              }
+            },
+            {
+              "name": "Update Class",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Class 9\",\n  \"nameBn\": \"নবম শ্রেণি\",\n  \"numericOrder\": 9,\n  \"category\": \"Secondary\",\n  \"groups\": [\"Science\", \"Business Studies\"],\n  \"tuitionFeeDefault\": 2500,\n  \"description\": \"Updated class details\"\n}"
+                },
+                "url": "{{baseUrl}}/academics/classes/1"
+              }
+            },
+            {
+              "name": "Toggle Class Active/Inactive",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+                "url": "{{baseUrl}}/academics/classes/1/status"
+              }
+            },
+            {
+              "name": "Delete Class",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/academics/classes/1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.3 Sections",
+          "item": [
+            {
+              "name": "List Sections",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/academics/sections?classId=1"
+              }
+            },
+            {
+              "name": "Create Section",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": 1,\n  \"name\": \"Section B\",\n  \"nameBn\": \"মেঘনা\",\n  \"roomNumber\": \"Room 302\",\n  \"capacity\": 45,\n  \"classTeacherId\": 1\n}"
+                },
+                "url": "{{baseUrl}}/academics/sections"
+              }
+            },
+            {
+              "name": "Update Section",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Section A\",\n  \"nameBn\": \"পদ্মা\",\n  \"roomNumber\": \"Room 301\",\n  \"capacity\": 50,\n  \"classTeacherId\": 1\n}"
+                },
+                "url": "{{baseUrl}}/academics/sections/1"
+              }
+            },
+            {
+              "name": "Toggle Section Active/Inactive",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+                "url": "{{baseUrl}}/academics/sections/1/status"
+              }
+            },
+            {
+              "name": "Delete Section",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/academics/sections/1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.4 Subjects",
+          "item": [
+            {
+              "name": "List Subjects",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/academics/subjects?classId=1"
+              }
+            },
+            {
+              "name": "Create Subject",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"classId\": 1,\n  \"name\": \"Physics\",\n  \"nameBn\": \"পদার্থবিজ্ঞান\",\n  \"code\": \"136\",\n  \"type\": \"compulsory\",\n  \"totalMarks\": 100,\n  \"passMarks\": 33,\n  \"cqMarks\": 50,\n  \"mcqMarks\": 25,\n  \"practicalMarks\": 25\n}"
+                },
+                "url": "{{baseUrl}}/academics/subjects"
+              }
+            },
+            {
+              "name": "Update Subject",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Physics 1st Paper\",\n  \"nameBn\": \"পদার্থবিজ্ঞান ১ম পত্র\",\n  \"code\": \"174\",\n  \"type\": \"compulsory\",\n  \"totalMarks\": 100,\n  \"passMarks\": 33,\n  \"cqMarks\": 50,\n  \"mcqMarks\": 25,\n  \"practicalMarks\": 25\n}"
+                },
+                "url": "{{baseUrl}}/academics/subjects/1"
+              }
+            },
+            {
+              "name": "Toggle Subject Active/Inactive",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+                "url": "{{baseUrl}}/academics/subjects/1/status"
+              }
+            },
+            {
+              "name": "Delete Subject",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/academics/subjects/1"
+              }
+            }
+          ]
+        },
+        {
+          "name": "3.5 Teacher Allocations",
+          "item": [
+            {
+              "name": "List Teacher Allocations",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/academics/allocations"
+              }
+            },
+            {
+              "name": "Save Single Allocation",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"sessionId\": \"2026\",\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"subjectId\": 1,\n  \"teacherId\": 1,\n  \"periodsPerWeek\": 6\n}"
+                },
+                "url": "{{baseUrl}}/academics/allocations"
+              }
+            },
+            {
+              "name": "Bulk Save Allocations",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"allocations\": [\n    {\n      \"sessionId\": \"2026\",\n      \"classId\": 1,\n      \"sectionId\": 1,\n      \"subjectId\": 1,\n      \"teacherId\": 1,\n      \"periodsPerWeek\": 6\n    }\n  ]\n}"
+                },
+                "url": "{{baseUrl}}/academics/allocations/bulk"
+              }
+            },
+            {
+              "name": "Delete Allocation",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/academics/allocations/1"
+              }
+            }
+          ]
         }
       ]
     },

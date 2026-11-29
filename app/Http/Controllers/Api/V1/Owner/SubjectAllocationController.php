@@ -37,6 +37,40 @@ class SubjectAllocationController extends Controller
         );
     }
 
+    public function store(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+
+        $validated = $request->validate([
+            'sessionId' => ['required', 'string'],
+            'classId' => ['required', 'integer', 'exists:academic_classes,id'],
+            'sectionId' => ['required', 'integer', 'exists:class_sections,id'],
+            'subjectId' => ['required', 'integer', 'exists:subjects,id'],
+            'teacherId' => ['required', 'integer', 'exists:teachers,id'],
+            'periodsPerWeek' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $allocation = SubjectTeacherAllocation::updateOrCreate(
+            [
+                'school_id' => $schoolId,
+                'session_id' => $validated['sessionId'],
+                'class_id' => $validated['classId'],
+                'section_id' => $validated['sectionId'],
+                'subject_id' => $validated['subjectId'],
+            ],
+            [
+                'teacher_id' => $validated['teacherId'],
+                'periods_per_week' => $validated['periodsPerWeek'] ?? 5,
+            ]
+        );
+
+        return $this->success(
+            (new SubjectTeacherAllocationResource($allocation))->resolve(),
+            'Allocation saved',
+            201
+        );
+    }
+
     public function bulkSave(Request $request): JsonResponse
     {
         $schoolId = $this->schoolId($request);

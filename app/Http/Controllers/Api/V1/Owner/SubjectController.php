@@ -26,6 +26,10 @@ class SubjectController extends Controller
             $query->where('type', $request->query('type'));
         }
 
+        if ($request->filled('isActive')) {
+            $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
+        }
+
         $subjects = $query->orderBy('class_id')->orderBy('code')->get();
 
         return $this->success(SubjectResource::collection($subjects)->resolve(), 'Subjects retrieved');
@@ -44,6 +48,7 @@ class SubjectController extends Controller
             'cqMarks' => ['nullable', 'integer', 'min:0'],
             'mcqMarks' => ['nullable', 'integer', 'min:0'],
             'practicalMarks' => ['nullable', 'integer', 'min:0'],
+            'isActive' => ['nullable', 'boolean'],
         ]);
 
         $subject = Subject::create([
@@ -58,6 +63,7 @@ class SubjectController extends Controller
             'cq_marks' => $validated['cqMarks'] ?? null,
             'mcq_marks' => $validated['mcqMarks'] ?? null,
             'practical_marks' => $validated['practicalMarks'] ?? null,
+            'is_active' => $validated['isActive'] ?? true,
         ]);
 
         return $this->success((new SubjectResource($subject))->resolve(), 'Subject created', 201);
@@ -85,6 +91,7 @@ class SubjectController extends Controller
             'cqMarks' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'mcqMarks' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'practicalMarks' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'isActive' => ['sometimes', 'boolean'],
         ]);
 
         $subject->update([
@@ -98,9 +105,28 @@ class SubjectController extends Controller
             'cq_marks' => array_key_exists('cqMarks', $validated) ? $validated['cqMarks'] : $subject->cq_marks,
             'mcq_marks' => array_key_exists('mcqMarks', $validated) ? $validated['mcqMarks'] : $subject->mcq_marks,
             'practical_marks' => array_key_exists('practicalMarks', $validated) ? $validated['practicalMarks'] : $subject->practical_marks,
+            'is_active' => $validated['isActive'] ?? $subject->is_active,
         ]);
 
         return $this->success((new SubjectResource($subject))->resolve(), 'Subject updated');
+    }
+
+    public function toggleStatus(Request $request, Subject $subject): JsonResponse
+    {
+        abort_if($subject->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'isActive' => ['sometimes', 'boolean'],
+        ]);
+
+        $subject->update([
+            'is_active' => $validated['isActive'] ?? ! $subject->is_active,
+        ]);
+
+        return $this->success(
+            (new SubjectResource($subject))->resolve(),
+            $subject->is_active ? 'Subject activated' : 'Subject deactivated'
+        );
     }
 
     public function destroy(Request $request, Subject $subject): JsonResponse

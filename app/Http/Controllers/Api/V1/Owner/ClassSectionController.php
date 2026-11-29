@@ -39,6 +39,7 @@ class ClassSectionController extends Controller
             'roomNumber' => ['nullable', 'string', 'max:50'],
             'capacity' => ['required', 'integer', 'min:1'],
             'classTeacherId' => ['nullable', 'integer', 'exists:teachers,id'],
+            'teacherId' => ['nullable', 'integer', 'exists:teachers,id'],
             'isActive' => ['nullable', 'boolean'],
         ]);
 
@@ -49,7 +50,7 @@ class ClassSectionController extends Controller
             'name_bn' => $validated['nameBn'] ?? null,
             'room_number' => $validated['roomNumber'] ?? null,
             'capacity' => $validated['capacity'],
-            'class_teacher_id' => $validated['classTeacherId'] ?? null,
+            'class_teacher_id' => $validated['classTeacherId'] ?? $validated['teacherId'] ?? null,
             'is_active' => $validated['isActive'] ?? true,
         ]);
 
@@ -74,8 +75,16 @@ class ClassSectionController extends Controller
             'roomNumber' => ['sometimes', 'nullable', 'string', 'max:50'],
             'capacity' => ['sometimes', 'integer', 'min:1'],
             'classTeacherId' => ['sometimes', 'nullable', 'integer', 'exists:teachers,id'],
+            'teacherId' => ['sometimes', 'nullable', 'integer', 'exists:teachers,id'],
             'isActive' => ['sometimes', 'boolean'],
         ]);
+
+        $classTeacherId = $section->class_teacher_id;
+        if (array_key_exists('classTeacherId', $validated)) {
+            $classTeacherId = $validated['classTeacherId'];
+        } elseif (array_key_exists('teacherId', $validated)) {
+            $classTeacherId = $validated['teacherId'];
+        }
 
         $section->update([
             'class_id' => $validated['classId'] ?? $section->class_id,
@@ -83,7 +92,7 @@ class ClassSectionController extends Controller
             'name_bn' => array_key_exists('nameBn', $validated) ? $validated['nameBn'] : $section->name_bn,
             'room_number' => array_key_exists('roomNumber', $validated) ? $validated['roomNumber'] : $section->room_number,
             'capacity' => $validated['capacity'] ?? $section->capacity,
-            'class_teacher_id' => array_key_exists('classTeacherId', $validated) ? $validated['classTeacherId'] : $section->class_teacher_id,
+            'class_teacher_id' => $classTeacherId,
             'is_active' => $validated['isActive'] ?? $section->is_active,
         ]);
 

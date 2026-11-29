@@ -24,6 +24,7 @@ class SubjectResource extends JsonResource
             'cqMarks' => $this->cq_marks,
             'mcqMarks' => $this->mcq_marks,
             'practicalMarks' => $this->practical_marks,
+            'isActive' => (bool) $this->is_active,
         ];
     }
 }
