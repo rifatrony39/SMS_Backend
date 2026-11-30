@@ -509,6 +509,24 @@
           }
         },
         {
+          "name": "Update Student",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"guardianPhone\": \"+8801712345688\",\n  \"bloodGroup\": \"O+\"\n}" },
+            "url": "{{baseUrl}}/students/1"
+          }
+        },
+        {
+          "name": "Update Student Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"inactive\"\n}" },
+            "url": "{{baseUrl}}/students/1/status"
+          }
+        },
+        {
           "name": "Get Student Detail",
           "request": {
             "method": "GET",
@@ -527,9 +545,27 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"admissionNumber\": \"ADM-2026-002\",\n  \"rollNumber\": \"02\",\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"gender\": \"female\",\n  \"dateOfBirth\": \"2011-08-20\",\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"guardianName\": \"Tariqul Islam\",\n  \"guardianPhone\": \"+8801712345679\"\n}"
+              "raw": "{\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"gender\": \"female\",\n  \"dateOfBirth\": \"2011-08-20\",\n  \"classId\": 1,\n  \"sectionId\": 1,\n  \"guardianName\": \"Tariqul Islam\",\n  \"guardianPhone\": \"+8801712345679\"\n}"
             },
             "url": "{{baseUrl}}/students"
+          }
+        },
+        {
+          "name": "Update Student",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Nadia\",\n  \"lastName\": \"Islam\",\n  \"guardianPhone\": \"+8801712345688\",\n  \"bloodGroup\": \"O+\"\n}" },
+            "url": "{{baseUrl}}/students/1"
+          }
+        },
+        {
+          "name": "Update Student Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"inactive\"\n}" },
+            "url": "{{baseUrl}}/students/1/status"
           }
         },
         {
