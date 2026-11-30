@@ -601,4 +601,64 @@ class OwnerApiTest extends TestCase
 
         $this->assertDatabaseMissing('subjects', ['id' => $subjectId]);
     }
+
+    public function test_student_creation_auto_generates_admission_number_and_increments_roll(): void
+    {
+        $token = $this->ownerToken();
+        $fixtures = $this->seedAcademicFixtures();
+        $class10 = $fixtures['class10'];
+        $sec10A = $fixtures['sec10A'];
+        $expectedPrefix = 'STD'.now()->format('y');
+
+        // Existing student in seedAcademicFixtures is in class9, so count=1 -> next is 0002
+        // In class10/sec10A there are no students yet -> roll starts at 01
+        $first = $this->withToken($token)
+            ->postJson('/api/v1/students', [
+                'firstName' => 'Nadia',
+                'lastName' => 'Islam',
+                'gender' => 'female',
+                'dateOfBirth' => '2010-08-20',
+                'classId' => $class10->id,
+                'sectionId' => $sec10A->id,
+                'guardianName' => 'Tariqul Islam',
+                'guardianPhone' => '+8801712345679',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.admissionNumber', $expectedPrefix.'0002')
+            ->assertJsonPath('data.rollNumber', '01');
+
+        $second = $this->withToken($token)
+            ->postJson('/api/v1/students', [
+                'firstName' => 'Sadia',
+                'lastName' => 'Akhter',
+                'gender' => 'female',
+                'dateOfBirth' => '2010-09-15',
+                'classId' => $class10->id,
+                'sectionId' => $sec10A->id,
+                'guardianName' => 'Habibur Rahman',
+                'guardianPhone' => '+8801712345680',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.admissionNumber', $expectedPrefix.'0003')
+            ->assertJsonPath('data.rollNumber', '02');
+
+        $this->assertNotEmpty($first->json('data.id'));
+        $this->assertNotEmpty($second->json('data.id'));
+
+        $studentId = $first->json('data.id');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/students/{$studentId}", [
+                'firstName' => 'Nadia Updated',
+                'bloodGroup' => 'O+',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.firstName', 'Nadia Updated')
+            ->assertJsonPath('data.bloodGroup', 'O+');
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/students/{$studentId}/status", ['status' => 'inactive'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'inactive');
+    }
 }

@@ -64,6 +64,7 @@ Route::prefix('v1')->group(function (): void {
 
             // Students & Seat Plan
             Route::post('/students/promote', [StudentController::class, 'promote']);
+            Route::patch('/students/{student}/status', [StudentController::class, 'updateStatus']);
             Route::apiResource('/students', StudentController::class);
             Route::get('/seat-plan', [SeatPlanController::class, 'index']);
 
