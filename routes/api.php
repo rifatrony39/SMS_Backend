@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Owner\AcademicSessionController;
 use App\Http\Controllers\Api\V1\Owner\BranchController;
 use App\Http\Controllers\Api\V1\Owner\ClassSectionController;
 use App\Http\Controllers\Api\V1\Owner\DashboardController;
+use App\Http\Controllers\Api\V1\Owner\ExamController;
 use App\Http\Controllers\Api\V1\Owner\ExaminationController;
 use App\Http\Controllers\Api\V1\Owner\FeeController;
 use App\Http\Controllers\Api\V1\Owner\OwnerSettingsController;
@@ -68,6 +69,8 @@ Route::prefix('v1')->group(function (): void {
 
             // Examinations
             Route::prefix('examinations')->group(function (): void {
+                Route::apiResource('exams', ExamController::class);
+                Route::patch('exams/{exam}/status', [ExamController::class, 'updateStatus']);
                 Route::get('grading-scales', [ExaminationController::class, 'gradingScales']);
                 Route::post('grading-scales', [ExaminationController::class, 'storeGradingScale']);
                 Route::get('exam-types', [ExaminationController::class, 'examTypes']);

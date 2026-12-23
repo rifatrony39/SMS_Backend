@@ -800,4 +800,56 @@ class OwnerApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
     }
+
+    public function test_main_exam_crud_and_status_update(): void
+    {
+        $token = $this->ownerToken();
+        $fixtures = $this->seedAcademicFixtures();
+        $class9 = $fixtures['class9'];
+        $class10 = $fixtures['class10'];
+
+        $createRes = $this->withToken($token)
+            ->postJson('/api/v1/examinations/exams', [
+                'title' => 'Half-Yearly Examination 2026',
+                'session' => '2026-2027',
+                'term' => 'Half-Yearly',
+                'startDate' => '2026-06-14',
+                'endDate' => '2026-06-28',
+                'targetClassIds' => [$class9->id, $class10->id],
+                'status' => 'scheduled',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.title', 'Half-Yearly Examination 2026')
+            ->assertJsonPath('data.term', 'Half-Yearly')
+            ->assertJsonPath('data.examCategory', 'main')
+            ->assertJsonPath('data.targetClasses', ['Class 9', 'Class 10']);
+
+        $examId = $createRes->json('data.id');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/examinations/exams?examCategory=main')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/examinations/exams/{$examId}", [
+                'title' => 'Annual Examination 2026',
+                'term' => 'Annual',
+                'targetClassId' => $class10->id,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Annual Examination 2026')
+            ->assertJsonPath('data.targetClasses', ['Class 10']);
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/examinations/exams/{$examId}/status", ['status' => 'ongoing'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ongoing');
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/examinations/exams/{$examId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('exams', ['id' => $examId]);
+    }
 }

@@ -944,6 +944,35 @@
         {
           "name": "3.7 Examinations",
           "item": [
+            { "name": "List Main Exams", "request": { "method": "GET", "url": "{{baseUrl}}/examinations/exams" } },
+            {
+              "name": "Create Main Exam",
+              "request": {
+                "method": "POST",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"title\": \"Half-Yearly Examination 2026\",\n  \"term\": \"Half-Yearly\",\n  \"session\": \"2026-2027\",\n  \"startDate\": \"2026-06-14\",\n  \"endDate\": \"2026-06-28\",\n  \"targetClassIds\": [1],\n  \"status\": \"scheduled\"\n}" },
+                "url": "{{baseUrl}}/examinations/exams"
+              }
+            },
+            {
+              "name": "Update Main Exam",
+              "request": {
+                "method": "PUT",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"title\": \"Half-Yearly Examination 2026\",\n  \"term\": \"Half-Yearly\",\n  \"session\": \"2026-2027\",\n  \"startDate\": \"2026-06-14\",\n  \"endDate\": \"2026-06-28\",\n  \"targetClassIds\": [1, 2],\n  \"status\": \"scheduled\"\n}" },
+                "url": "{{baseUrl}}/examinations/exams/1"
+              }
+            },
+            {
+              "name": "Update Main Exam Status",
+              "request": {
+                "method": "PATCH",
+                "header": [{ "key": "Content-Type", "value": "application/json" }],
+                "body": { "mode": "raw", "raw": "{\n  \"status\": \"ongoing\"\n}" },
+                "url": "{{baseUrl}}/examinations/exams/1/status"
+              }
+            },
+            { "name": "Delete Main Exam", "request": { "method": "DELETE", "url": "{{baseUrl}}/examinations/exams/1" } },
             {
               "name": "List Grading Scales",
               "request": {
