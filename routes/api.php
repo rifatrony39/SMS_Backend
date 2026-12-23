@@ -61,9 +61,10 @@ Route::prefix('v1')->group(function (): void {
             Route::apiResource('/students', StudentController::class);
             Route::get('/seat-plan', [SeatPlanController::class, 'index']);
 
-            // Teacher Portal: Logged-in Teacher's Dashboard & Assigned Classes, Sections & Subjects
+            // Teacher Portal: Logged-in Teacher's Dashboard, Assignments & Scoped Students
             Route::get('/teacher/dashboard', [TeacherAssignmentController::class, 'dashboard']);
             Route::get('/teacher/assignments', [TeacherAssignmentController::class, 'index']);
+            Route::get('/teacher/students', [TeacherAssignmentController::class, 'students']);
 
             // Examinations
             Route::prefix('examinations')->group(function (): void {

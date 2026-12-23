@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Teacher;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\StudentResource;
 use App\Models\ClassSection;
 use App\Models\Student;
 use App\Models\SubjectTeacherAllocation;
@@ -11,6 +12,7 @@ use App\Traits\ApiResponse;
 use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class TeacherAssignmentController extends Controller
 {
@@ -224,5 +226,97 @@ class TeacherAssignmentController extends Controller
                 'periodsPerWeek' => $a->periods_per_week,
             ])->values()->all(),
         ], 'Teacher assignments retrieved');
+    }
+
+    /**
+     * Return students scoped to the logged-in teacher's assigned classes/sections/subjects.
+     */
+    public function students(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $teacher = $this->resolveTeacher($request, $schoolId);
+        $perPage = (int) $request->query('perPage', 50);
+
+        if (! $teacher) {
+            return $this->paginated(
+                new LengthAwarePaginator([], 0, $perPage),
+                StudentResource::class,
+                'No teacher profile linked to this account'
+            );
+        }
+
+        $classTeacherSectionIds = ClassSection::where('school_id', $schoolId)
+            ->where('class_teacher_id', $teacher->id)
+            ->pluck('id');
+
+        $allocationQuery = SubjectTeacherAllocation::where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+
+        if ($request->filled('sessionId')) {
+            $allocationQuery->where('session_id', $request->query('sessionId'));
+        }
+        if ($request->filled('subjectId')) {
+            $allocationQuery->where('subject_id', $request->query('subjectId'));
+        }
+
+        $subjectSectionIds = $allocationQuery->pluck('section_id');
+
+        $onlyClassTeacher = filter_var($request->query('onlyClassTeacher', false), FILTER_VALIDATE_BOOLEAN);
+
+        if ($onlyClassTeacher) {
+            $allowedSectionIds = $request->filled('subjectId')
+                ? $classTeacherSectionIds->intersect($subjectSectionIds)
+                : $classTeacherSectionIds;
+        } elseif ($request->filled('subjectId')) {
+            $allowedSectionIds = $subjectSectionIds;
+        } else {
+            $allowedSectionIds = $classTeacherSectionIds->merge($subjectSectionIds)->unique();
+        }
+
+        $allowedSectionIds = $allowedSectionIds->values();
+
+        if ($allowedSectionIds->isEmpty()) {
+            return $this->paginated(
+                new LengthAwarePaginator([], 0, $perPage),
+                StudentResource::class,
+                'Teacher students retrieved'
+            );
+        }
+
+        $query = Student::with(['academicClass', 'section'])
+            ->where('school_id', $schoolId)
+            ->whereIn('section_id', $allowedSectionIds);
+
+        if ($request->filled('classId')) {
+            $query->where('class_id', $request->query('classId'));
+        }
+        if ($request->filled('sectionId')) {
+            $query->where('section_id', $request->query('sectionId'));
+        }
+
+        $status = $request->query('status', 'active');
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if ($request->filled('search')) {
+            $search = $request->query('search');
+            $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $operator): void {
+                $q->where('first_name', $operator, "%{$search}%")
+                    ->orWhere('last_name', $operator, "%{$search}%")
+                    ->orWhere('full_name_bn', $operator, "%{$search}%")
+                    ->orWhere('admission_number', $operator, "%{$search}%")
+                    ->orWhere('roll_number', $operator, "%{$search}%")
+                    ->orWhere('guardian_phone', $operator, "%{$search}%");
+            });
+        }
+
+        $paginator = $query->orderBy('class_id')
+            ->orderBy('section_id')
+            ->orderBy('roll_number')
+            ->paginate($perPage);
+
+        return $this->paginated($paginator, StudentResource::class, 'Teacher students retrieved');
     }
 }

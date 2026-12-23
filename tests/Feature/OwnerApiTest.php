@@ -783,5 +783,21 @@ class OwnerApiTest extends TestCase
             ->assertJsonPath('data.totalStudents', 1)
             ->assertJsonPath('data.totalSubjects', 1)
             ->assertJsonPath('data.weeklyPeriods', 6);
+
+        // Teacher-scoped students endpoint with optional filters
+        $this->withToken($teacherToken)
+            ->getJson('/api/v1/teacher/students')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withToken($teacherToken)
+            ->getJson("/api/v1/teacher/students?onlyClassTeacher=true&subjectId={$subject->id}&search=Tahmid")
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withToken($teacherToken)
+            ->getJson('/api/v1/teacher/students?search=NonExistentStudent')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 }

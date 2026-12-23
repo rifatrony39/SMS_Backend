@@ -1018,10 +1018,10 @@
           }
         },
         {
-          "name": "Students List",
+          "name": "Teacher Scoped Students (Filterable)",
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/students"
+            "url": "{{baseUrl}}/teacher/students?classId=&sectionId=&subjectId=&onlyClassTeacher=&search="
           }
         },
         {
