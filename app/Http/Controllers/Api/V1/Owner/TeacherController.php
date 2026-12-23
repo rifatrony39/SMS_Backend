@@ -8,15 +8,31 @@ use App\Models\Teacher;
 use App\Models\User;
 use App\Traits\ApiResponse;
 use App\Traits\ResolvesSchool;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class TeacherController extends Controller
 {
     use ApiResponse, ResolvesSchool;
+
+    /**
+     * Generate initial password from DOB (ddmmyyyy), joining date (ddmmyyyy), or fallback '12345678'.
+     */
+    private function generateInitialPassword(?string $dateOfBirth, ?string $joiningDate): string
+    {
+        if (! empty($dateOfBirth)) {
+            return Carbon::parse($dateOfBirth)->format('dmY');
+        }
+
+        if (! empty($joiningDate)) {
+            return Carbon::parse($joiningDate)->format('dmY');
+        }
+
+        return '12345678';
+    }
 
     /**
      * Generate unique Employee ID in format: TS + YY + MM + 001 (count of teachers & staff).
@@ -112,7 +128,7 @@ class TeacherController extends Controller
         }
 
         $perPage = (int) $request->query('perPage', 20);
-        $paginator = $query->orderBy('employee_id')->paginate($perPage);
+        $paginator = $query->orderByDesc('id')->paginate($perPage);
 
         return $this->paginated($paginator, TeacherResource::class, 'Teachers retrieved');
     }
@@ -158,7 +174,7 @@ class TeacherController extends Controller
             'presentAddress' => ['nullable', 'array'],
             'permanentAddress' => ['nullable', 'array'],
             'bioNotes' => ['nullable', 'string'],
-            'status' => ['nullable', 'in:active,on_leave,resigned'],
+            'status' => ['nullable', 'in:active,inactive,on_leave,resigned'],
         ]);
 
         $isTeacher = $validated['isTeacher'] ?? (($validated['category'] ?? 'teacher') === 'teacher');
@@ -166,7 +182,10 @@ class TeacherController extends Controller
         $primaryRole = $validated['role'] ?? ($isTeacher ? 'teacher' : 'staff');
         $permissions = $validated['permissions'] ?? [$primaryRole];
         $photoPath = $this->resolveIncomingPhoto($request, $validated['photoUrl'] ?? null);
-        $plainPassword = Str::password(10, true, true, false, false);
+        $plainPassword = $this->generateInitialPassword(
+            $validated['dateOfBirth'] ?? null,
+            $validated['joiningDate'] ?? null,
+        );
 
         $teacher = DB::transaction(function () use (
             $schoolId,
@@ -282,7 +301,7 @@ class TeacherController extends Controller
             'emergencyContactName' => ['sometimes', 'nullable', 'string', 'max:255'],
             'emergencyContactRelation' => ['sometimes', 'nullable', 'string', 'max:100'],
             'emergencyContactPhone' => ['sometimes', 'nullable', 'string', 'max:30'],
-            'status' => ['sometimes', 'in:active,on_leave,resigned'],
+            'status' => ['sometimes', 'in:active,inactive,on_leave,resigned'],
             'presentAddress' => ['sometimes', 'nullable', 'array'],
             'permanentAddress' => ['sometimes', 'nullable', 'array'],
             'bioNotes' => ['sometimes', 'nullable', 'string'],
@@ -295,6 +314,11 @@ class TeacherController extends Controller
 
         $isTeacher = $validated['isTeacher'] ?? (isset($validated['category']) ? $validated['category'] === 'teacher' : $teacher->is_teacher);
         $category = $validated['category'] ?? (isset($validated['isTeacher']) ? ($isTeacher ? 'teacher' : 'staff') : $teacher->category);
+
+        $nextStatus = $validated['status'] ?? $teacher->status;
+        $inactiveAt = $nextStatus === 'active'
+            ? null
+            : ($teacher->status === 'active' ? now() : $teacher->inactive_at);
 
         $teacher->update([
             'name' => $validated['name'] ?? $teacher->name,
@@ -327,7 +351,8 @@ class TeacherController extends Controller
             'emergency_contact_name' => array_key_exists('emergencyContactName', $validated) ? $validated['emergencyContactName'] : $teacher->emergency_contact_name,
             'emergency_contact_relation' => array_key_exists('emergencyContactRelation', $validated) ? $validated['emergencyContactRelation'] : $teacher->emergency_contact_relation,
             'emergency_contact_phone' => array_key_exists('emergencyContactPhone', $validated) ? $validated['emergencyContactPhone'] : $teacher->emergency_contact_phone,
-            'status' => $validated['status'] ?? $teacher->status,
+            'status' => $nextStatus,
+            'inactive_at' => $inactiveAt,
             'present_address' => array_key_exists('presentAddress', $validated) ? $validated['presentAddress'] : $teacher->present_address,
             'permanent_address' => array_key_exists('permanentAddress', $validated) ? $validated['permanentAddress'] : $teacher->permanent_address,
             'bio_notes' => array_key_exists('bioNotes', $validated) ? $validated['bioNotes'] : $teacher->bio_notes,
@@ -374,6 +399,34 @@ class TeacherController extends Controller
         }
 
         return $this->success((new TeacherResource($teacher))->resolve(), 'Roles updated successfully');
+    }
+
+    public function updateStatus(Request $request, Teacher $teacher): JsonResponse
+    {
+        abort_if($teacher->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'status' => ['sometimes', 'in:active,inactive,on_leave,resigned'],
+            'inactiveAt' => ['sometimes', 'nullable', 'date'],
+        ]);
+
+        $nextStatus = $validated['status'] ?? ($teacher->status === 'active' ? 'inactive' : 'active');
+        $inactiveAt = $nextStatus === 'active'
+            ? null
+            : (! empty($validated['inactiveAt']) ? Carbon::parse($validated['inactiveAt']) : now());
+
+        $teacher->update([
+            'status' => $nextStatus,
+            'inactive_at' => $inactiveAt,
+        ]);
+
+        if ($teacher->user) {
+            $teacher->user->update([
+                'is_active' => $nextStatus === 'active',
+            ]);
+        }
+
+        return $this->success((new TeacherResource($teacher))->resolve(), 'Teacher status updated');
     }
 
     public function destroy(Request $request, Teacher $teacher): JsonResponse

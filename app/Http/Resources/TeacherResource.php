@@ -50,6 +50,7 @@ class TeacherResource extends JsonResource
             'permanentAddress' => $this->permanent_address,
             'bioNotes' => $this->bio_notes,
             'status' => $this->status,
+            'inactiveAt' => $this->inactive_at?->toISOString(),
             'createdAt' => $this->created_at?->toISOString(),
         ];
     }

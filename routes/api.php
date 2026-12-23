@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Owner\StudentController;
 use App\Http\Controllers\Api\V1\Owner\SubjectAllocationController;
 use App\Http\Controllers\Api\V1\Owner\SubjectController;
 use App\Http\Controllers\Api\V1\Owner\TeacherController;
+use App\Http\Controllers\Api\V1\Teacher\TeacherAssignmentController;
 use App\Http\Controllers\Api\V1\TenantController;
 use Illuminate\Support\Facades\Route;
 
@@ -36,16 +37,8 @@ Route::prefix('v1')->group(function (): void {
         Route::put('/schools/{school}/settings', [TenantController::class, 'updateSettings']);
         Route::get('/schools/{school}/branches', [TenantController::class, 'branches']);
 
-        // School Owner Role Routes
-        Route::middleware(['role:school_owner,super_admin'])->group(function (): void {
-            // Dashboard & Executive Overview
-            Route::get('/dashboard/metrics', [DashboardController::class, 'metrics']);
-            Route::get('/dashboard/activities', [DashboardController::class, 'activities']);
-
-            Route::get('/owner/school-profile', [SchoolProfileController::class, 'show']);
-            Route::put('/owner/school-profile', [SchoolProfileController::class, 'update']);
-            Route::apiResource('/owner/branches', BranchController::class);
-
+        // Shared School Portal Routes (Owner, Super Admin, School Admin/Admin, Teacher)
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin,teacher'])->group(function (): void {
             // Academics
             Route::prefix('academics')->group(function (): void {
                 Route::apiResource('sessions', AcademicSessionController::class)->except(['show']);
@@ -68,9 +61,9 @@ Route::prefix('v1')->group(function (): void {
             Route::apiResource('/students', StudentController::class);
             Route::get('/seat-plan', [SeatPlanController::class, 'index']);
 
-            // Teachers & Staff
-            Route::patch('/teachers/{teacher}/roles', [TeacherController::class, 'updateRoles']);
-            Route::apiResource('/teachers', TeacherController::class);
+            // Teacher Portal: Logged-in Teacher's Dashboard & Assigned Classes, Sections & Subjects
+            Route::get('/teacher/dashboard', [TeacherAssignmentController::class, 'dashboard']);
+            Route::get('/teacher/assignments', [TeacherAssignmentController::class, 'index']);
 
             // Examinations
             Route::prefix('examinations')->group(function (): void {
@@ -85,22 +78,40 @@ Route::prefix('v1')->group(function (): void {
                 Route::get('marks', [ExaminationController::class, 'marks']);
                 Route::post('marks/bulk', [ExaminationController::class, 'bulkSaveMarks']);
             });
+        });
 
-            // Fees & Accounts
-            Route::prefix('fees')->group(function (): void {
-                Route::get('structures', [FeeController::class, 'structures']);
-                Route::post('structures', [FeeController::class, 'storeStructure']);
-                Route::put('structures/{feeStructure}', [FeeController::class, 'updateStructure']);
-                Route::delete('structures/{feeStructure}', [FeeController::class, 'destroyStructure']);
-                Route::get('summary', [FeeController::class, 'summary']);
-                Route::get('collections', [FeeController::class, 'collections']);
-                Route::get('dues', [FeeController::class, 'dues']);
-                Route::post('invoices', [FeeController::class, 'storeInvoice']);
-                Route::post('invoices/{invoice}/pay', [FeeController::class, 'payInvoice']);
-                Route::get('waivers', [FeeController::class, 'waivers']);
-                Route::post('waivers', [FeeController::class, 'storeWaiver']);
-                Route::patch('waivers/{waiver}/review', [FeeController::class, 'reviewWaiver']);
-            });
+        // Teachers & Staff Directory (Owner, Super Admin, School Admin/Admin)
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin'])->group(function (): void {
+            Route::patch('/teachers/{teacher}/roles', [TeacherController::class, 'updateRoles']);
+            Route::patch('/teachers/{teacher}/status', [TeacherController::class, 'updateStatus']);
+            Route::apiResource('/teachers', TeacherController::class);
+        });
+
+        // Fees & Accounts (Owner, Super Admin, School Admin/Admin, Accountant)
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin,accountant'])->prefix('fees')->group(function (): void {
+            Route::get('structures', [FeeController::class, 'structures']);
+            Route::post('structures', [FeeController::class, 'storeStructure']);
+            Route::put('structures/{feeStructure}', [FeeController::class, 'updateStructure']);
+            Route::delete('structures/{feeStructure}', [FeeController::class, 'destroyStructure']);
+            Route::get('summary', [FeeController::class, 'summary']);
+            Route::get('collections', [FeeController::class, 'collections']);
+            Route::get('dues', [FeeController::class, 'dues']);
+            Route::post('invoices', [FeeController::class, 'storeInvoice']);
+            Route::post('invoices/{invoice}/pay', [FeeController::class, 'payInvoice']);
+            Route::get('waivers', [FeeController::class, 'waivers']);
+            Route::post('waivers', [FeeController::class, 'storeWaiver']);
+            Route::patch('waivers/{waiver}/review', [FeeController::class, 'reviewWaiver']);
+        });
+
+        // School Owner & Super Admin Governance Routes
+        Route::middleware(['role:school_owner,super_admin'])->group(function (): void {
+            // Dashboard & Executive Overview
+            Route::get('/dashboard/metrics', [DashboardController::class, 'metrics']);
+            Route::get('/dashboard/activities', [DashboardController::class, 'activities']);
+
+            Route::get('/owner/school-profile', [SchoolProfileController::class, 'show']);
+            Route::put('/owner/school-profile', [SchoolProfileController::class, 'update']);
+            Route::apiResource('/owner/branches', BranchController::class);
 
             // Payroll
             Route::prefix('payroll')->group(function (): void {

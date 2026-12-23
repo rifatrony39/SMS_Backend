@@ -1,0 +1,228 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Teacher;
+
+use App\Http\Controllers\Controller;
+use App\Models\ClassSection;
+use App\Models\Student;
+use App\Models\SubjectTeacherAllocation;
+use App\Models\Teacher;
+use App\Traits\ApiResponse;
+use App\Traits\ResolvesSchool;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class TeacherAssignmentController extends Controller
+{
+    use ApiResponse, ResolvesSchool;
+
+    private function resolveTeacher(Request $request, int $schoolId): ?Teacher
+    {
+        $user = $request->user();
+
+        return Teacher::where('school_id', $schoolId)
+            ->where(function ($q) use ($user): void {
+                $q->where('user_id', $user->id)
+                    ->orWhere('email', $user->email);
+            })
+            ->first();
+    }
+
+    /**
+     * Return summary metrics for the logged-in teacher's dashboard.
+     */
+    public function dashboard(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $teacher = $this->resolveTeacher($request, $schoolId);
+
+        if (! $teacher) {
+            return $this->success([
+                'teacherId' => null,
+                'totalClasses' => 0,
+                'classTeacherCount' => 0,
+                'totalStudents' => 0,
+                'totalSubjects' => 0,
+                'totalAllocations' => 0,
+                'weeklyPeriods' => 0,
+                'assignedClasses' => [],
+            ], 'No teacher profile linked to this account');
+        }
+
+        $classTeacherSections = ClassSection::with('academicClass')
+            ->where('school_id', $schoolId)
+            ->where('class_teacher_id', $teacher->id)
+            ->get();
+
+        $allocationQuery = SubjectTeacherAllocation::with(['academicClass', 'section', 'subject'])
+            ->where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+
+        if ($request->filled('sessionId')) {
+            $allocationQuery->where('session_id', $request->query('sessionId'));
+        }
+
+        $allocations = $allocationQuery->get();
+
+        $sectionIds = $classTeacherSections->pluck('id')
+            ->merge($allocations->pluck('section_id'))
+            ->unique()
+            ->values();
+
+        $studentCounts = $sectionIds->isNotEmpty()
+            ? Student::where('school_id', $schoolId)
+                ->whereIn('section_id', $sectionIds)
+                ->where('status', 'active')
+                ->selectRaw('section_id, count(*) as total')
+                ->groupBy('section_id')
+                ->pluck('total', 'section_id')
+            : collect();
+
+        $totalStudents = (int) $studentCounts->sum();
+        $totalSubjects = $allocations->pluck('subject_id')->unique()->count();
+        $weeklyPeriods = (int) $allocations->sum('periods_per_week');
+
+        return $this->success([
+            'teacherId' => (string) $teacher->id,
+            'employeeId' => $teacher->employee_id,
+            'totalClasses' => $sectionIds->count(),
+            'classTeacherCount' => $classTeacherSections->count(),
+            'totalStudents' => $totalStudents,
+            'totalSubjects' => $totalSubjects,
+            'totalAllocations' => $allocations->count(),
+            'weeklyPeriods' => $weeklyPeriods,
+        ], 'Teacher dashboard metrics retrieved');
+    }
+
+    /**
+     * Return assigned classes, sections, and subjects for the currently authenticated teacher.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $teacher = $this->resolveTeacher($request, $schoolId);
+
+        if (! $teacher) {
+            return $this->success([
+                'teacherId' => null,
+                'assignedClasses' => [],
+                'classTeacherSections' => [],
+                'subjectAllocations' => [],
+            ], 'No teacher profile linked to this account');
+        }
+
+        $classTeacherSections = ClassSection::with('academicClass')
+            ->where('school_id', $schoolId)
+            ->where('class_teacher_id', $teacher->id)
+            ->get();
+
+        $allocationQuery = SubjectTeacherAllocation::with(['academicClass', 'section', 'subject'])
+            ->where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+
+        if ($request->filled('sessionId')) {
+            $allocationQuery->where('session_id', $request->query('sessionId'));
+        }
+
+        $allocations = $allocationQuery->get();
+
+        // Count active students per section in one query
+        $sectionIds = $classTeacherSections->pluck('id')
+            ->merge($allocations->pluck('section_id'))
+            ->unique()
+            ->values();
+
+        $studentCounts = $sectionIds->isNotEmpty()
+            ? Student::where('school_id', $schoolId)
+                ->whereIn('section_id', $sectionIds)
+                ->where('status', 'active')
+                ->selectRaw('section_id, count(*) as total')
+                ->groupBy('section_id')
+                ->pluck('total', 'section_id')
+            : collect();
+
+        // Group combined class + section assignments
+        $grouped = [];
+
+        foreach ($classTeacherSections as $sec) {
+            $key = "{$sec->class_id}_{$sec->id}";
+            $grouped[$key] = [
+                'classId' => (string) $sec->class_id,
+                'className' => $sec->academicClass?->name ?? '',
+                'classNameBn' => $sec->academicClass?->name_bn ?? '',
+                'numericOrder' => $sec->academicClass?->numeric_order,
+                'sectionId' => (string) $sec->id,
+                'sectionName' => $sec->name,
+                'sectionNameBn' => $sec->name_bn ?? '',
+                'roomNumber' => $sec->room_number ?? '',
+                'capacity' => $sec->capacity,
+                'studentCount' => (int) ($studentCounts[$sec->id] ?? 0),
+                'isClassTeacher' => true,
+                'subjects' => [],
+            ];
+        }
+
+        foreach ($allocations as $alloc) {
+            $key = "{$alloc->class_id}_{$alloc->section_id}";
+            if (! isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'classId' => (string) $alloc->class_id,
+                    'className' => $alloc->academicClass?->name ?? '',
+                    'classNameBn' => $alloc->academicClass?->name_bn ?? '',
+                    'numericOrder' => $alloc->academicClass?->numeric_order,
+                    'sectionId' => (string) $alloc->section_id,
+                    'sectionName' => $alloc->section?->name ?? '',
+                    'sectionNameBn' => $alloc->section?->name_bn ?? '',
+                    'roomNumber' => $alloc->section?->room_number ?? '',
+                    'capacity' => $alloc->section?->capacity ?? 0,
+                    'studentCount' => (int) ($studentCounts[$alloc->section_id] ?? 0),
+                    'isClassTeacher' => false,
+                    'subjects' => [],
+                ];
+            }
+
+            if ($alloc->subject) {
+                $grouped[$key]['subjects'][] = [
+                    'allocationId' => (string) $alloc->id,
+                    'sessionId' => $alloc->session_id,
+                    'subjectId' => (string) $alloc->subject_id,
+                    'subjectName' => $alloc->subject->name,
+                    'subjectNameBn' => $alloc->subject->name_bn ?? '',
+                    'code' => $alloc->subject->code,
+                    'type' => $alloc->subject->type,
+                    'periodsPerWeek' => $alloc->periods_per_week,
+                ];
+            }
+        }
+
+        $assignedClasses = collect(array_values($grouped))
+            ->sortBy([['numericOrder', 'asc'], ['sectionName', 'asc']])
+            ->values()
+            ->all();
+
+        return $this->success([
+            'teacherId' => (string) $teacher->id,
+            'employeeId' => $teacher->employee_id,
+            'assignedClasses' => $assignedClasses,
+            'classTeacherSections' => $classTeacherSections->map(fn (ClassSection $s): array => [
+                'sectionId' => (string) $s->id,
+                'sectionName' => $s->name,
+                'classId' => (string) $s->class_id,
+                'className' => $s->academicClass?->name ?? '',
+                'roomNumber' => $s->room_number ?? '',
+                'studentCount' => (int) ($studentCounts[$s->id] ?? 0),
+            ])->values()->all(),
+            'subjectAllocations' => $allocations->map(fn (SubjectTeacherAllocation $a): array => [
+                'id' => (string) $a->id,
+                'sessionId' => $a->session_id,
+                'classId' => (string) $a->class_id,
+                'className' => $a->academicClass?->name ?? '',
+                'sectionId' => (string) $a->section_id,
+                'sectionName' => $a->section?->name ?? '',
+                'subjectId' => (string) $a->subject_id,
+                'subjectName' => $a->subject?->name ?? '',
+                'periodsPerWeek' => $a->periods_per_week,
+            ])->values()->all(),
+        ], 'Teacher assignments retrieved');
+    }
+}

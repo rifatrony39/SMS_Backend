@@ -26,7 +26,12 @@ class EnsureRole
             return $this->error('Your account is inactive.', 403, null, 'ACCOUNT_INACTIVE');
         }
 
-        if (! empty($roles) && ! in_array($user->role, $roles, true)) {
+        $userRoles = array_values(array_unique(array_filter(array_merge(
+            [$user->role],
+            is_array($user->permissions) ? $user->permissions : []
+        ))));
+
+        if (! empty($roles) && count(array_intersect($roles, $userRoles)) === 0) {
             return $this->error('Forbidden. Insufficient role permissions.', 403, null, 'FORBIDDEN');
         }
 

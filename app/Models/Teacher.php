@@ -50,6 +50,7 @@ class Teacher extends Model
         'permanent_address',
         'bio_notes',
         'status',
+        'inactive_at',
     ];
 
     protected function casts(): array
@@ -60,6 +61,7 @@ class Teacher extends Model
             'initial_password' => 'encrypted',
             'date_of_birth' => 'date:Y-m-d',
             'joining_date' => 'date:Y-m-d',
+            'inactive_at' => 'datetime',
             'basic_salary' => 'float',
             'present_address' => 'array',
             'permanent_address' => 'array',

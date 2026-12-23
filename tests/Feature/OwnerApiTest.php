@@ -163,8 +163,10 @@ class OwnerApiTest extends TestCase
 
     public function test_non_owner_role_is_forbidden_from_owner_routes(): void
     {
+        $school = School::firstOrFail();
         $teacher = User::factory()->create([
             'role' => 'teacher',
+            'school_id' => $school->id,
             'is_active' => true,
         ]);
         $token = $teacher->createToken('test')->plainTextToken;
@@ -173,6 +175,24 @@ class OwnerApiTest extends TestCase
             ->getJson('/api/v1/dashboard/metrics')
             ->assertStatus(403)
             ->assertJsonPath('errorCode', 'FORBIDDEN');
+
+        // Teacher and Admin both have access to /students
+        $this->withToken($token)
+            ->getJson('/api/v1/students')
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'school_id' => $school->id,
+            'is_active' => true,
+        ]);
+        $adminToken = $admin->createToken('test')->plainTextToken;
+
+        $this->withToken($adminToken)
+            ->getJson('/api/v1/students')
+            ->assertOk();
     }
 
     public function test_tenant_resolution_and_school_profile_and_branches(): void
@@ -452,6 +472,7 @@ class OwnerApiTest extends TestCase
                 'name' => 'Farhana Yasmin',
                 'email' => 'farhana@alhera.edu.bd',
                 'phone' => '+8801711223344',
+                'dateOfBirth' => '1998-01-19',
                 'designation' => 'Senior Teacher',
                 'isTeacher' => true,
                 'role' => 'teacher',
@@ -463,12 +484,12 @@ class OwnerApiTest extends TestCase
             ->assertJsonPath('data.employeeId', $expectedPrefix.'001')
             ->assertJsonPath('data.isTeacher', true)
             ->assertJsonPath('data.role', 'teacher')
-            ->assertJsonPath('data.permissions', ['teacher']);
+            ->assertJsonPath('data.permissions', ['teacher'])
+            ->assertJsonPath('data.initialPassword', '19011998');
 
         $this->assertStringContainsString('/storage/teacher-photos/', $firstRes->json('data.photoUrl'));
         $generatedPassword = $firstRes->json('data.initialPassword');
-        $this->assertNotEmpty($generatedPassword);
-        $this->assertSame(10, strlen($generatedPassword));
+        $this->assertSame('19011998', $generatedPassword);
 
         // Teacher can log in using the auto-generated password
         $this->postJson('/api/v1/auth/login', [
@@ -488,6 +509,19 @@ class OwnerApiTest extends TestCase
             ->assertJsonPath('data.role', 'teacher')
             ->assertJsonPath('data.permissions', ['teacher', 'admin', 'accountant']);
 
+        // Owner can toggle teacher status active/inactive and sync login access
+        $inactiveRes = $this->withToken($token)
+            ->patchJson("/api/v1/teachers/{$teacherId}/status", ['status' => 'inactive'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'inactive');
+        $this->assertNotNull($inactiveRes->json('data.inactiveAt'));
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/teachers/{$teacherId}/status")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.inactiveAt', null);
+
         // Super admin should NOT see initialPassword in teacher details
         $superAdmin = User::where('email', 'superadmin@gmail.com')->firstOrFail();
         $superToken = $superAdmin->createToken('test')->plainTextToken;
@@ -505,6 +539,7 @@ class OwnerApiTest extends TestCase
                 'name' => 'Kamal Uddin',
                 'email' => 'kamal@alhera.edu.bd',
                 'phone' => '+8801711223355',
+                'joiningDate' => '2026-05-03',
                 'designation' => 'Senior Accountant',
                 'isTeacher' => false,
                 'role' => 'accountant',
@@ -515,7 +550,21 @@ class OwnerApiTest extends TestCase
             ->assertJsonPath('data.employeeId', $expectedPrefix.'002')
             ->assertJsonPath('data.category', 'staff')
             ->assertJsonPath('data.isTeacher', false)
-            ->assertJsonPath('data.role', 'accountant');
+            ->assertJsonPath('data.role', 'accountant')
+            ->assertJsonPath('data.initialPassword', '03052026');
+
+        // Fallback to 12345678 when neither dateOfBirth nor joiningDate is provided
+        $this->withToken($token)
+            ->postJson('/api/v1/teachers', [
+                'name' => 'Mizanur Rahman',
+                'email' => 'mizan@alhera.edu.bd',
+                'phone' => '+8801711223366',
+                'designation' => 'Assistant Teacher',
+                'basicSalary' => 22000,
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.employeeId', $expectedPrefix.'003')
+            ->assertJsonPath('data.initialPassword', '12345678');
     }
 
     public function test_class_and_section_status_toggle_and_delete_preserves_students(): void
@@ -660,5 +709,79 @@ class OwnerApiTest extends TestCase
             ->patchJson("/api/v1/students/{$studentId}/status", ['status' => 'inactive'])
             ->assertOk()
             ->assertJsonPath('data.status', 'inactive');
+    }
+
+    public function test_logged_in_teacher_can_view_assigned_classes_and_sections(): void
+    {
+        $ownerToken = $this->ownerToken();
+        $fixtures = $this->seedAcademicFixtures();
+        $class9 = $fixtures['class9'];
+        $sec9A = $fixtures['sec9A'];
+        $subject = $fixtures['subject'];
+
+        // Create a teacher via API (auto-creates linked User)
+        $teacherRes = $this->withToken($ownerToken)
+            ->postJson('/api/v1/teachers', [
+                'name' => 'Assigned Teacher',
+                'email' => 'assigned.teacher@alhera.edu.bd',
+                'phone' => '+8801711009988',
+                'dateOfBirth' => '1995-03-10',
+                'designation' => 'Senior Teacher',
+                'isTeacher' => true,
+                'role' => 'teacher',
+                'permissions' => ['teacher'],
+                'basicSalary' => 30000,
+            ])
+            ->assertStatus(201);
+
+        $teacherId = $teacherRes->json('data.id');
+
+        // Assign as class teacher of sec9A AND subject teacher for subject in sec9A
+        $this->withToken($ownerToken)
+            ->putJson("/api/v1/academics/sections/{$sec9A->id}", [
+                'classTeacherId' => (int) $teacherId,
+            ])
+            ->assertOk();
+
+        $this->withToken($ownerToken)
+            ->postJson('/api/v1/academics/allocations', [
+                'sessionId' => '2026',
+                'classId' => $class9->id,
+                'sectionId' => $sec9A->id,
+                'subjectId' => $subject->id,
+                'teacherId' => (int) $teacherId,
+                'periodsPerWeek' => 6,
+            ])
+            ->assertStatus(201);
+
+        $this->app['auth']->forgetGuards();
+
+        // Log in as that teacher and fetch assignments
+        $loginRes = $this->postJson('/api/v1/auth/login', [
+            'email' => 'assigned.teacher@alhera.edu.bd',
+            'password' => '10031995',
+        ])->assertOk();
+
+        $teacherToken = $loginRes->json('data.token');
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($teacherToken)
+            ->getJson('/api/v1/teacher/assignments')
+            ->assertOk()
+            ->assertJsonPath('data.teacherId', $teacherId)
+            ->assertJsonCount(1, 'data.assignedClasses')
+            ->assertJsonPath('data.assignedClasses.0.isClassTeacher', true)
+            ->assertJsonPath('data.assignedClasses.0.studentCount', 1)
+            ->assertJsonCount(1, 'data.assignedClasses.0.subjects');
+
+        $this->withToken($teacherToken)
+            ->getJson('/api/v1/teacher/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.teacherId', $teacherId)
+            ->assertJsonPath('data.totalClasses', 1)
+            ->assertJsonPath('data.classTeacherCount', 1)
+            ->assertJsonPath('data.totalStudents', 1)
+            ->assertJsonPath('data.totalSubjects', 1)
+            ->assertJsonPath('data.weeklyPeriods', 6);
     }
 }
