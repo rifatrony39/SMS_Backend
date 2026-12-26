@@ -69,8 +69,15 @@ Route::prefix('v1')->group(function (): void {
 
             // Examinations
             Route::prefix('examinations')->group(function (): void {
-                Route::apiResource('exams', ExamController::class);
-                Route::patch('exams/{exam}/status', [ExamController::class, 'updateStatus']);
+                Route::get('exams', [ExamController::class, 'index']);
+                Route::get('exams/{exam}', [ExamController::class, 'show']);
+                Route::middleware('role:school_owner,super_admin,school_admin,admin')->group(function (): void {
+                    Route::post('exams', [ExamController::class, 'store']);
+                    Route::put('exams/{exam}', [ExamController::class, 'update']);
+                    Route::patch('exams/{exam}', [ExamController::class, 'update']);
+                    Route::delete('exams/{exam}', [ExamController::class, 'destroy']);
+                    Route::patch('exams/{exam}/status', [ExamController::class, 'updateStatus']);
+                });
                 Route::get('grading-scales', [ExaminationController::class, 'gradingScales']);
                 Route::post('grading-scales', [ExaminationController::class, 'storeGradingScale']);
                 Route::get('exam-types', [ExaminationController::class, 'examTypes']);

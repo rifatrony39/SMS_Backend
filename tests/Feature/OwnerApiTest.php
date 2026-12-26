@@ -846,6 +846,77 @@ class OwnerApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.status', 'ongoing');
 
+        // Teacher cannot submit marks when exam is scheduled, can when marks_entry, and cannot after published
+        $teacherUser = User::factory()->create([
+            'role' => 'teacher',
+            'school_id' => $class9->school_id,
+            'is_active' => true,
+        ]);
+        $teacherToken = $teacherUser->createToken('test')->plainTextToken;
+        $student = $fixtures['student'];
+        $subject = $fixtures['subject'];
+        $examType = $fixtures['examType'];
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)
+            ->patchJson("/api/v1/examinations/exams/{$examId}/status", ['status' => 'scheduled'])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($teacherToken)
+            ->postJson('/api/v1/examinations/marks/bulk', [
+                'examId' => $examId,
+                'classId' => $student->class_id,
+                'sectionId' => $student->section_id,
+                'subjectId' => $subject->id,
+                'examTypeId' => $examType->id,
+                'entries' => [['studentId' => $student->id, 'cqObtained' => 50]],
+            ])
+            ->assertStatus(423)
+            ->assertJsonPath('errorCode', 'EXAM_MARKS_NOT_OPEN');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)
+            ->patchJson("/api/v1/examinations/exams/{$examId}/status", ['status' => 'marks_entry'])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($teacherToken)
+            ->postJson('/api/v1/examinations/marks/bulk', [
+                'examId' => $examId,
+                'classId' => $student->class_id,
+                'sectionId' => $student->section_id,
+                'subjectId' => $subject->id,
+                'entries' => [['studentId' => $student->id, 'totalObtained' => 85, 'isAbsent' => false]],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.savedCount', 1);
+
+        $this->withToken($teacherToken)
+            ->getJson("/api/v1/examinations/marks?examId={$examId}&classId={$student->class_id}&sectionId={$student->section_id}&subjectId={$subject->id}")
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.totalObtained', 85);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)
+            ->patchJson("/api/v1/examinations/exams/{$examId}/status", ['status' => 'published'])
+            ->assertOk();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($teacherToken)
+            ->postJson('/api/v1/examinations/marks/bulk', [
+                'examId' => $examId,
+                'classId' => $student->class_id,
+                'sectionId' => $student->section_id,
+                'subjectId' => $subject->id,
+                'examTypeId' => $examType->id,
+                'entries' => [['studentId' => $student->id, 'cqObtained' => 60]],
+            ])
+            ->assertStatus(423)
+            ->assertJsonPath('errorCode', 'EXAM_MARKS_LOCKED');
+
+        $this->app['auth']->forgetGuards();
         $this->withToken($token)
             ->deleteJson("/api/v1/examinations/exams/{$examId}")
             ->assertOk();

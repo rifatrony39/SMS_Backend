@@ -14,6 +14,7 @@ class StudentMarkEntry extends Model
 
     protected $fillable = [
         'school_id',
+        'exam_id',
         'student_id',
         'class_id',
         'section_id',

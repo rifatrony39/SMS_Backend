@@ -7,6 +7,7 @@ use App\Http\Resources\AssessmentSchemeResource;
 use App\Http\Resources\ExamTypeResource;
 use App\Http\Resources\GradingScaleResource;
 use App\Models\AssessmentScheme;
+use App\Models\Exam;
 use App\Models\ExamTypeConfig;
 use App\Models\GradingScale;
 use App\Models\StudentMarkEntry;
@@ -173,6 +174,9 @@ class ExaminationController extends Controller
         $query = StudentMarkEntry::with('student')
             ->where('school_id', $this->schoolId($request));
 
+        if ($request->filled('examId')) {
+            $query->where('exam_id', $request->query('examId'));
+        }
         if ($request->filled('classId')) {
             $query->where('class_id', $request->query('classId'));
         }
@@ -185,9 +189,13 @@ class ExaminationController extends Controller
         if ($request->filled('examTypeId')) {
             $query->where('exam_type_id', $request->query('examTypeId'));
         }
+        if ($request->filled('studentId')) {
+            $query->where('student_id', $request->query('studentId'));
+        }
 
         $entries = $query->get()->map(fn (StudentMarkEntry $m): array => [
             'id' => (string) $m->id,
+            'examId' => $m->exam_id ? (string) $m->exam_id : null,
             'studentId' => (string) $m->student_id,
             'studentName' => $m->student ? trim("{$m->student->first_name} {$m->student->last_name}") : '',
             'rollNumber' => $m->student?->roll_number ?? '',
@@ -212,10 +220,11 @@ class ExaminationController extends Controller
         $schoolId = $this->schoolId($request);
 
         $validated = $request->validate([
+            'examId' => ['required_without:examTypeId', 'nullable', 'integer', 'exists:exams,id'],
             'classId' => ['required', 'integer', 'exists:academic_classes,id'],
             'sectionId' => ['required', 'integer', 'exists:class_sections,id'],
             'subjectId' => ['required', 'integer', 'exists:subjects,id'],
-            'examTypeId' => ['required', 'integer', 'exists:exam_types,id'],
+            'examTypeId' => ['required_without:examId', 'nullable', 'integer', 'exists:exam_types,id'],
             'entries' => ['required', 'array', 'min:1'],
             'entries.*.studentId' => ['required', 'integer', 'exists:students,id'],
             'entries.*.cqObtained' => ['nullable', 'numeric', 'min:0'],
@@ -226,6 +235,32 @@ class ExaminationController extends Controller
             'entries.*.teacherRemarks' => ['nullable', 'string', 'max:255'],
         ]);
 
+        if (! empty($validated['examId'])) {
+            $exam = Exam::where('school_id', $schoolId)->findOrFail($validated['examId']);
+
+            if (in_array($exam->status, ['completed', 'published'], true)) {
+                return $this->error(
+                    "Marks are locked because this exam is already {$exam->status}.",
+                    423,
+                    null,
+                    'EXAM_MARKS_LOCKED'
+                );
+            }
+
+            $user = $request->user();
+            $userRoles = array_merge([$user->role], is_array($user->permissions) ? $user->permissions : []);
+            $isPrivileged = count(array_intersect(['school_owner', 'super_admin', 'school_admin', 'admin'], $userRoles)) > 0;
+
+            if (! $isPrivileged && ! in_array($exam->status, ['ongoing', 'marks_entry'], true)) {
+                return $this->error(
+                    "Marks entry is not open for this exam (current status: {$exam->status}).",
+                    423,
+                    null,
+                    'EXAM_MARKS_NOT_OPEN'
+                );
+            }
+        }
+
         $savedCount = DB::transaction(function () use ($schoolId, $validated): int {
             $count = 0;
             foreach ($validated['entries'] as $entry) {
@@ -234,14 +269,23 @@ class ExaminationController extends Controller
                     ? 0
                     : ($entry['totalObtained'] ?? (($entry['cqObtained'] ?? 0) + ($entry['mcqObtained'] ?? 0) + ($entry['practicalObtained'] ?? 0)));
 
+                $matchCriteria = [
+                    'school_id' => $schoolId,
+                    'student_id' => $entry['studentId'],
+                    'subject_id' => $validated['subjectId'],
+                ];
+
+                if (! empty($validated['examId'])) {
+                    $matchCriteria['exam_id'] = $validated['examId'];
+                } else {
+                    $matchCriteria['exam_type_id'] = $validated['examTypeId'];
+                }
+
                 StudentMarkEntry::updateOrCreate(
+                    $matchCriteria,
                     [
-                        'school_id' => $schoolId,
-                        'student_id' => $entry['studentId'],
-                        'subject_id' => $validated['subjectId'],
-                        'exam_type_id' => $validated['examTypeId'],
-                    ],
-                    [
+                        'exam_id' => $validated['examId'] ?? null,
+                        'exam_type_id' => $validated['examTypeId'] ?? null,
                         'class_id' => $validated['classId'],
                         'section_id' => $validated['sectionId'],
                         'cq_obtained' => $isAbsent ? null : ($entry['cqObtained'] ?? null),
