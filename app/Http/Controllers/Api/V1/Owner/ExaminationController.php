@@ -11,7 +11,10 @@ use App\Models\Exam;
 use App\Models\ExamTypeConfig;
 use App\Models\GradingScale;
 use App\Models\StudentMarkEntry;
+use App\Models\Subject;
+use App\Services\ExamResultService;
 use App\Traits\ApiResponse;
+use App\Traits\AuthorizesTeaching;
 use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 
 class ExaminationController extends Controller
 {
-    use ApiResponse, ResolvesSchool;
+    use ApiResponse, AuthorizesTeaching, ResolvesSchool;
 
     public function gradingScales(Request $request): JsonResponse
     {
@@ -238,26 +241,30 @@ class ExaminationController extends Controller
         if (! empty($validated['examId'])) {
             $exam = Exam::where('school_id', $schoolId)->findOrFail($validated['examId']);
 
-            if (in_array($exam->status, ['completed', 'published'], true)) {
-                return $this->error(
-                    "Marks are locked because this exam is already {$exam->status}.",
-                    423,
-                    null,
-                    'EXAM_MARKS_LOCKED'
-                );
+            $this->authorizeSubject($request, $schoolId, (int) $validated['sectionId'], (int) $validated['subjectId']);
+
+            $lockReason = app(ExamResultService::class)
+                ->lockReason($exam, (int) $validated['sectionId'], (int) $validated['subjectId']);
+            if ($lockReason) {
+                return $this->error($lockReason, 423, null, 'EXAM_MARKS_LOCKED');
             }
 
-            $user = $request->user();
-            $userRoles = array_merge([$user->role], is_array($user->permissions) ? $user->permissions : []);
-            $isPrivileged = count(array_intersect(['school_owner', 'super_admin', 'school_admin', 'admin'], $userRoles)) > 0;
-
-            if (! $isPrivileged && ! in_array($exam->status, ['ongoing', 'marks_entry'], true)) {
+            if (! $this->isExamManager($request) && ! in_array($exam->status, ['ongoing', 'marks_entry'], true)) {
                 return $this->error(
                     "Marks entry is not open for this exam (current status: {$exam->status}).",
                     423,
                     null,
                     'EXAM_MARKS_NOT_OPEN'
                 );
+            }
+
+            $fullMarks = Subject::where('school_id', $schoolId)->findOrFail($validated['subjectId'])->total_marks;
+            foreach ($validated['entries'] as $entry) {
+                $total = $entry['totalObtained']
+                    ?? ($entry['cqObtained'] ?? 0) + ($entry['mcqObtained'] ?? 0) + ($entry['practicalObtained'] ?? 0);
+                if ($total > $fullMarks) {
+                    return $this->error("Marks cannot exceed the subject's full marks ({$fullMarks}).", 422);
+                }
             }
         }
 

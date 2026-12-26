@@ -21,6 +21,7 @@ class Exam extends Model
         'target_class_ids',
         'target_classes',
         'status',
+        'assessment_policy',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class Exam extends Model
             'end_date' => 'date:Y-m-d',
             'target_class_ids' => 'array',
             'target_classes' => 'array',
+            'assessment_policy' => 'array',
         ];
     }
 

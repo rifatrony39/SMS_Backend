@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ExamResource;
 use App\Models\AcademicClass;
 use App\Models\Exam;
+use App\Services\ExamResultService;
 use App\Traits\ApiResponse;
 use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
@@ -112,6 +113,10 @@ class ExamController extends Controller
             'status' => ['sometimes', 'in:draft,scheduled,ongoing,marks_entry,completed,published'],
         ]);
 
+        if ($blocked = $this->publishBlocked($exam, $validated['status'] ?? null)) {
+            return $blocked;
+        }
+
         $classIds = $exam->target_class_ids ?? [];
         $targetClasses = $exam->target_classes ?? [];
 
@@ -152,6 +157,10 @@ class ExamController extends Controller
             'status' => ['required', 'in:draft,scheduled,ongoing,marks_entry,completed,published'],
         ]);
 
+        if ($blocked = $this->publishBlocked($exam, $validated['status'])) {
+            return $blocked;
+        }
+
         $exam->update(['status' => $validated['status']]);
 
         return $this->success((new ExamResource($exam))->resolve(), 'Examination status updated');
@@ -163,5 +172,20 @@ class ExamController extends Controller
         $exam->delete();
 
         return $this->success(null, 'Examination deleted');
+    }
+
+    /**
+     * An exam can only be published once every student in its classes has a processed result.
+     */
+    private function publishBlocked(Exam $exam, ?string $nextStatus): ?JsonResponse
+    {
+        if ($nextStatus !== 'published' || $exam->status === 'published') {
+            return null;
+        }
+        $blockers = app(ExamResultService::class)->publishBlockers($exam);
+
+        return $blockers === []
+            ? null
+            : $this->error('Process all results before publishing.', 422, ['missing' => $blockers], 'RESULT_NOT_READY');
     }
 }

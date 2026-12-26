@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Owner\ClassSectionController;
 use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ExamController;
 use App\Http\Controllers\Api\V1\Owner\ExaminationController;
+use App\Http\Controllers\Api\V1\Owner\ExamResultController;
 use App\Http\Controllers\Api\V1\Owner\FeeController;
 use App\Http\Controllers\Api\V1\Owner\OwnerSettingsController;
 use App\Http\Controllers\Api\V1\Owner\PayrollController;
@@ -17,6 +18,8 @@ use App\Http\Controllers\Api\V1\Owner\StudentController;
 use App\Http\Controllers\Api\V1\Owner\SubjectAllocationController;
 use App\Http\Controllers\Api\V1\Owner\SubjectController;
 use App\Http\Controllers\Api\V1\Owner\TeacherController;
+use App\Http\Controllers\Api\V1\Teacher\AttendanceController;
+use App\Http\Controllers\Api\V1\Teacher\ExamGradebookController;
 use App\Http\Controllers\Api\V1\Teacher\TeacherAssignmentController;
 use App\Http\Controllers\Api\V1\TenantController;
 use Illuminate\Support\Facades\Route;
@@ -67,6 +70,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('/teacher/assignments', [TeacherAssignmentController::class, 'index']);
             Route::get('/teacher/students', [TeacherAssignmentController::class, 'students']);
 
+            // Daily Student Attendance (class teacher of the section, or exam managers)
+            Route::get('/attendance', [AttendanceController::class, 'index']);
+            Route::post('/attendance', [AttendanceController::class, 'store']);
+
             // Examinations
             Route::prefix('examinations')->group(function (): void {
                 Route::get('exams', [ExamController::class, 'index']);
@@ -77,7 +84,18 @@ Route::prefix('v1')->group(function (): void {
                     Route::patch('exams/{exam}', [ExamController::class, 'update']);
                     Route::delete('exams/{exam}', [ExamController::class, 'destroy']);
                     Route::patch('exams/{exam}/status', [ExamController::class, 'updateStatus']);
+                    Route::get('exams/{exam}/submissions', [ExamResultController::class, 'submissions']);
+                    Route::patch('submissions/{submission}/review', [ExamResultController::class, 'review']);
+                    Route::get('exams/{exam}/results', [ExamResultController::class, 'index']);
+                    Route::post('exams/{exam}/results/process', [ExamResultController::class, 'process']);
                 });
+                Route::put('exams/{exam}/policy', [ExamResultController::class, 'updatePolicy'])
+                    ->middleware('role:school_owner,super_admin');
+                Route::get('exams/{exam}/gradebook', [ExamGradebookController::class, 'show']);
+                Route::post('exams/{exam}/assessments', [ExamGradebookController::class, 'storeAssessment']);
+                Route::post('exams/{exam}/submissions', [ExamGradebookController::class, 'submit']);
+                Route::delete('assessments/{assessment}', [ExamGradebookController::class, 'destroyAssessment']);
+                Route::post('assessments/{assessment}/marks', [ExamGradebookController::class, 'saveAssessmentMarks']);
                 Route::get('grading-scales', [ExaminationController::class, 'gradingScales']);
                 Route::post('grading-scales', [ExaminationController::class, 'storeGradingScale']);
                 Route::get('exam-types', [ExaminationController::class, 'examTypes']);

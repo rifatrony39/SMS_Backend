@@ -10,6 +10,7 @@ use App\Models\GradingScale;
 use App\Models\School;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\SubjectTeacherAllocation;
 use App\Models\Teacher;
 use App\Models\User;
 use Database\Seeders\OwnerDemoSeeder;
@@ -855,6 +856,15 @@ class OwnerApiTest extends TestCase
         $teacherToken = $teacherUser->createToken('test')->plainTextToken;
         $student = $fixtures['student'];
         $subject = $fixtures['subject'];
+        $fixtures['teacher']->update(['user_id' => $teacherUser->id]);
+        SubjectTeacherAllocation::create([
+            'school_id' => $class9->school_id,
+            'session_id' => '2026',
+            'class_id' => $student->class_id,
+            'section_id' => $student->section_id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $fixtures['teacher']->id,
+        ]);
         $examType = $fixtures['examType'];
 
         $this->app['auth']->forgetGuards();
