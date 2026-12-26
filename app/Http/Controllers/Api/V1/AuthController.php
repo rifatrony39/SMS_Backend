@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\School;
+use App\Models\Teacher;
 use App\Models\User;
 use App\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -57,6 +58,67 @@ class AuthController extends Controller
             (new UserResource($request->user()))->resolve(),
             'Authenticated user retrieved'
         );
+    }
+
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'avatarUrl' => ['nullable', 'string', 'max:500'],
+            'avatar' => ['nullable', 'image', 'max:2048'],
+        ]);
+
+        $avatarUrl = array_key_exists('avatarUrl', $validated) ? $validated['avatarUrl'] : $user->avatar_url;
+        if ($request->hasFile('avatar')) {
+            $path = $request->file('avatar')->store('avatars', 'public');
+            $avatarUrl = url('storage/'.$path);
+        }
+
+        $user->update([
+            'name' => $validated['name'],
+            'phone' => $validated['phone'] ?? $user->phone,
+            'avatar_url' => $avatarUrl,
+        ]);
+
+        $teacher = Teacher::where('user_id', $user->id)->orWhere('email', $user->email)->first();
+        if ($teacher) {
+            $teacher->update([
+                'name' => $validated['name'],
+                'phone' => $validated['phone'] ?? $teacher->phone,
+                'photo_url' => $avatarUrl ?? $teacher->photo_url,
+            ]);
+        }
+
+        return $this->success(
+            (new UserResource($user->fresh()))->resolve(),
+            'Profile updated successfully'
+        );
+    }
+
+    public function updatePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'currentPassword' => ['required', 'string'],
+            'newPassword' => ['required', 'string', 'min:8'],
+            'confirmPassword' => ['required', 'same:newPassword'],
+        ]);
+
+        if (! Hash::check($validated['currentPassword'], $user->password)) {
+            return $this->error('Current password is incorrect.', 422, [
+                'currentPassword' => ['The provided current password does not match our records.'],
+            ], 'INVALID_CURRENT_PASSWORD');
+        }
+
+        $user->update([
+            'password' => $validated['newPassword'],
+        ]);
+
+        return $this->success(null, 'Password updated successfully');
     }
 
     public function logout(Request $request): JsonResponse

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Teacher;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StudentResource;
+use App\Http\Resources\TeacherResource;
 use App\Models\ClassSection;
 use App\Models\Student;
 use App\Models\SubjectTeacherAllocation;
@@ -17,6 +18,21 @@ use Illuminate\Pagination\LengthAwarePaginator;
 class TeacherAssignmentController extends Controller
 {
     use ApiResponse, ResolvesSchool;
+
+    public function profile(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $teacher = $this->resolveTeacher($request, $schoolId);
+
+        if (! $teacher) {
+            return $this->error('No teacher profile linked to this account.', 404, null, 'TEACHER_NOT_FOUND');
+        }
+
+        return $this->success(
+            (new TeacherResource($teacher))->resolve(),
+            'Teacher profile retrieved'
+        );
+    }
 
     private function resolveTeacher(Request $request, int $schoolId): ?Teacher
     {

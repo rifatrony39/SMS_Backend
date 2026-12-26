@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ExamController;
 use App\Http\Controllers\Api\V1\Owner\ExaminationController;
 use App\Http\Controllers\Api\V1\Owner\ExamResultController;
+use App\Http\Controllers\Api\V1\Owner\FeeCategoryController;
 use App\Http\Controllers\Api\V1\Owner\FeeController;
 use App\Http\Controllers\Api\V1\Owner\OwnerSettingsController;
 use App\Http\Controllers\Api\V1\Owner\PayrollController;
@@ -35,6 +36,8 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware(['auth:sanctum', 'tenant'])->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::put('/auth/profile', [AuthController::class, 'updateProfile']);
+        Route::put('/auth/password', [AuthController::class, 'updatePassword']);
         Route::post('/auth/refresh', [AuthController::class, 'refresh']);
 
         Route::get('/schools/{school}/settings', [TenantController::class, 'settings']);
@@ -67,6 +70,7 @@ Route::prefix('v1')->group(function (): void {
 
             // Teacher Portal: Logged-in Teacher's Dashboard, Assignments & Scoped Students
             Route::get('/teacher/dashboard', [TeacherAssignmentController::class, 'dashboard']);
+            Route::get('/teacher/profile', [TeacherAssignmentController::class, 'profile']);
             Route::get('/teacher/assignments', [TeacherAssignmentController::class, 'index']);
             Route::get('/teacher/students', [TeacherAssignmentController::class, 'students']);
 
@@ -118,6 +122,7 @@ Route::prefix('v1')->group(function (): void {
 
         // Fees & Accounts (Owner, Super Admin, School Admin/Admin, Accountant)
         Route::middleware(['role:school_owner,super_admin,school_admin,admin,accountant'])->prefix('fees')->group(function (): void {
+            Route::apiResource('categories', FeeCategoryController::class);
             Route::get('structures', [FeeController::class, 'structures']);
             Route::post('structures', [FeeController::class, 'storeStructure']);
             Route::put('structures/{feeStructure}', [FeeController::class, 'updateStructure']);

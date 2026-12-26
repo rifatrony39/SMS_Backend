@@ -1082,6 +1082,26 @@
     {
       "name": "5. Accountant & Fees",
       "item": [
+        { "name": "List Fee Categories", "request": { "method": "GET", "url": "{{baseUrl}}/fees/categories" } },
+        {
+          "name": "Create Fee Category",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Computer Lab Fee\",\n  \"nameBn\": \"কম্পিউটার ল্যাব ফি\",\n  \"code\": \"FEE-09\"\n}" },
+            "url": "{{baseUrl}}/fees/categories"
+          }
+        },
+        {
+          "name": "Update Fee Category",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"IT & Computer Lab Fee\",\n  \"nameBn\": \"আইটি ও কম্পিউটার ল্যাব ফি\",\n  \"code\": \"FEE-09\"\n}" },
+            "url": "{{baseUrl}}/fees/categories/1"
+          }
+        },
+        { "name": "Delete Fee Category", "request": { "method": "DELETE", "url": "{{baseUrl}}/fees/categories/1" } },
         {
           "name": "List Fee Structures",
           "request": {

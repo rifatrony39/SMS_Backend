@@ -933,4 +933,41 @@ class OwnerApiTest extends TestCase
 
         $this->assertDatabaseMissing('exams', ['id' => $examId]);
     }
+
+    public function test_fee_categories_crud(): void
+    {
+        $token = $this->ownerToken();
+
+        $createRes = $this->withToken($token)
+            ->postJson('/api/v1/fees/categories', [
+                'name' => 'Computer Lab Fee',
+                'nameBn' => 'কম্পিউটার ল্যাব ফি',
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.code', 'FEE-01')
+            ->assertJsonPath('data.name', 'Computer Lab Fee')
+            ->assertJsonPath('data.isDefault', false);
+
+        $categoryId = $createRes->json('data.id');
+
+        $this->withToken($token)
+            ->getJson('/api/v1/fees/categories')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->withToken($token)
+            ->putJson("/api/v1/fees/categories/{$categoryId}", [
+                'name' => 'IT & Computer Lab Fee',
+                'code' => 'FEE-09',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'IT & Computer Lab Fee')
+            ->assertJsonPath('data.code', 'FEE-09');
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/fees/categories/{$categoryId}")
+            ->assertOk();
+
+        $this->assertDatabaseMissing('fee_categories', ['id' => $categoryId]);
+    }
 }
