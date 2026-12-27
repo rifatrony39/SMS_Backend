@@ -21,6 +21,8 @@ class FeeInvoice extends Model
         'fee_items',
         'total_bill',
         'waiver_discount',
+        'discount_type',
+        'discount_reference',
         'late_fine',
         'net_payable',
         'paid_amount',
@@ -29,6 +31,7 @@ class FeeInvoice extends Model
         'payment_method',
         'paid_at',
         'bank_transaction_id',
+        'received_by',
     ];
 
     protected function casts(): array

@@ -64,8 +64,8 @@ class FeeController extends Controller
             'academic_year' => $validated['academicYear'] ?? date('Y'),
             'class_applicability' => $validated['classApplicability'],
             'amount' => $validated['amount'],
-            'due_day_of_month' => $validated['dueDayOfMonth'] ?? 10,
-            'late_fine_amount' => $validated['lateFineAmount'] ?? 0,
+            'due_day_of_month' => $validated['dueDayOfMonth'] ?? null,
+            'late_fine_amount' => $validated['lateFineAmount'] ?? null,
             'is_active' => $validated['isActive'] ?? true,
             'description' => $validated['description'] ?? null,
         ]);
@@ -104,8 +104,8 @@ class FeeController extends Controller
                     'academic_year' => $item['academicYear'] ?? date('Y'),
                     'class_applicability' => $item['classApplicability'],
                     'amount' => $item['amount'],
-                    'due_day_of_month' => $item['dueDayOfMonth'] ?? 10,
-                    'late_fine_amount' => $item['lateFineAmount'] ?? 0,
+                    'due_day_of_month' => $item['dueDayOfMonth'] ?? null,
+                    'late_fine_amount' => $item['lateFineAmount'] ?? null,
                     'is_active' => $item['isActive'] ?? true,
                     'description' => $item['description'] ?? null,
                 ]);
@@ -129,8 +129,8 @@ class FeeController extends Controller
             'academicYear' => ['sometimes', 'nullable', 'string', 'max:20'],
             'classApplicability' => ['sometimes', 'array'],
             'amount' => ['sometimes', 'numeric', 'min:0'],
-            'dueDayOfMonth' => ['sometimes', 'integer', 'min:1', 'max:31'],
-            'lateFineAmount' => ['sometimes', 'numeric', 'min:0'],
+            'dueDayOfMonth' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:31'],
+            'lateFineAmount' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'isActive' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string'],
         ]);
@@ -143,8 +143,8 @@ class FeeController extends Controller
             'academic_year' => array_key_exists('academicYear', $validated) ? $validated['academicYear'] : $feeStructure->academic_year,
             'class_applicability' => $validated['classApplicability'] ?? $feeStructure->class_applicability,
             'amount' => $validated['amount'] ?? $feeStructure->amount,
-            'due_day_of_month' => $validated['dueDayOfMonth'] ?? $feeStructure->due_day_of_month,
-            'late_fine_amount' => $validated['lateFineAmount'] ?? $feeStructure->late_fine_amount,
+            'due_day_of_month' => array_key_exists('dueDayOfMonth', $validated) ? $validated['dueDayOfMonth'] : $feeStructure->due_day_of_month,
+            'late_fine_amount' => array_key_exists('lateFineAmount', $validated) ? $validated['lateFineAmount'] : $feeStructure->late_fine_amount,
             'is_active' => $validated['isActive'] ?? $feeStructure->is_active,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $feeStructure->description,
         ]);
@@ -248,7 +248,36 @@ class FeeController extends Controller
             $query->where('status', $request->query('status'));
         }
         if ($request->filled('paymentMethod')) {
-            $query->where('payment_method', $request->query('paymentMethod'));
+            $method = (string) $request->query('paymentMethod');
+            if ($method === 'mfs') {
+                $query->whereIn('payment_method', ['bkash', 'nagad']);
+            } else {
+                $query->where('payment_method', $method);
+            }
+        }
+        if ($request->filled('academicYear')) {
+            $query->where('academic_year', $request->query('academicYear'));
+        }
+        if ($request->filled('studentId')) {
+            $query->where('student_id', $request->query('studentId'));
+        }
+        if ($request->filled('fromDate')) {
+            $query->whereDate('paid_at', '>=', $request->query('fromDate'));
+        }
+        if ($request->filled('toDate')) {
+            $query->whereDate('paid_at', '<=', $request->query('toDate'));
+        }
+        if ($request->filled('search')) {
+            $search = (string) $request->query('search');
+            $query->where(function ($q) use ($search): void {
+                $q->where('receipt_number', 'ilike', "%{$search}%")
+                    ->orWhereHas('student', function ($sq) use ($search): void {
+                        $sq->where('first_name', 'ilike', "%{$search}%")
+                            ->orWhere('last_name', 'ilike', "%{$search}%")
+                            ->orWhere('roll_number', 'ilike', "%{$search}%")
+                            ->orWhere('admission_number', 'ilike', "%{$search}%");
+                    });
+            });
         }
 
         $paginator = $query->latest()->paginate((int) $request->query('perPage', 20));
@@ -273,12 +302,14 @@ class FeeController extends Controller
             'studentId' => ['required', 'integer', 'exists:students,id'],
             'branchId' => ['nullable', 'integer', 'exists:branches,id'],
             'academicYear' => ['nullable', 'string', 'max:20'],
-            'billingMonth' => ['required', 'string', 'max:50'],
-            'billingMonthBn' => ['nullable', 'string', 'max:50'],
+            'billingMonth' => ['required', 'string', 'max:255'],
+            'billingMonthBn' => ['nullable', 'string', 'max:255'],
             'feeItems' => ['required', 'array', 'min:1'],
             'feeItems.*.title' => ['required', 'string'],
             'feeItems.*.amount' => ['required', 'numeric', 'min:0'],
             'waiverDiscount' => ['nullable', 'numeric', 'min:0'],
+            'discountType' => ['nullable', 'in:waiver,reference'],
+            'discountReference' => ['nullable', 'string', 'max:150'],
             'lateFine' => ['nullable', 'numeric', 'min:0'],
         ]);
 
@@ -298,6 +329,10 @@ class FeeController extends Controller
             'fee_items' => $validated['feeItems'],
             'total_bill' => $totalBill,
             'waiver_discount' => $waiver,
+            'discount_type' => $waiver > 0 ? ($validated['discountType'] ?? 'waiver') : null,
+            'discount_reference' => $waiver > 0 && ($validated['discountType'] ?? 'waiver') === 'reference'
+                ? ($validated['discountReference'] ?? null)
+                : null,
             'late_fine' => $lateFine,
             'net_payable' => $netPayable,
             'paid_amount' => 0,
@@ -330,6 +365,7 @@ class FeeController extends Controller
             'status' => $status,
             'payment_method' => $validated['paymentMethod'],
             'bank_transaction_id' => $validated['bankTransactionId'] ?? $invoice->bank_transaction_id,
+            'received_by' => $request->user()?->name ?? $invoice->received_by,
             'paid_at' => now(),
         ]);
 

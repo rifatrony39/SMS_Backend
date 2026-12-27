@@ -21,6 +21,9 @@ class StudentController extends Controller
         $query = Student::with(['academicClass', 'section'])
             ->where('school_id', $this->schoolId($request));
 
+        if ($request->filled('sessionYear')) {
+            $query->where('session_year', $request->query('sessionYear'));
+        }
         if ($request->filled('classId')) {
             $query->where('class_id', $request->query('classId'));
         }

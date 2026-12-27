@@ -33,6 +33,8 @@ class FeeInvoiceResource extends JsonResource
             'feeItems' => $this->fee_items ?? [],
             'totalBill' => $this->total_bill,
             'waiverDiscount' => $this->waiver_discount,
+            'discountType' => $this->discount_type,
+            'discountReference' => $this->discount_reference,
             'lateFine' => $this->late_fine,
             'netPayable' => $this->net_payable,
             'paidAmount' => $this->paid_amount,
@@ -41,6 +43,7 @@ class FeeInvoiceResource extends JsonResource
             'paymentMethod' => $this->payment_method,
             'paidAt' => $this->paid_at?->toISOString(),
             'bankTransactionId' => $this->bank_transaction_id,
+            'receivedBy' => $this->received_by,
         ];
     }
 }
