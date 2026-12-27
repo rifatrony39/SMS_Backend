@@ -10,6 +10,7 @@ use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AcademicSessionController extends Controller
 {
@@ -30,7 +31,12 @@ class AcademicSessionController extends Controller
         $schoolId = $this->schoolId($request);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:50'],
+            'name' => [
+                'required',
+                'string',
+                'max:50',
+                Rule::unique('academic_sessions', 'name')->where('school_id', $schoolId),
+            ],
             'startDate' => ['nullable', 'date'],
             'endDate' => ['nullable', 'date', 'after_or_equal:startDate'],
             'isCurrent' => ['nullable', 'boolean'],
@@ -60,7 +66,14 @@ class AcademicSessionController extends Controller
         abort_if($session->school_id !== $this->schoolId($request), 404);
 
         $validated = $request->validate([
-            'name' => ['sometimes', 'string', 'max:50'],
+            'name' => [
+                'sometimes',
+                'string',
+                'max:50',
+                Rule::unique('academic_sessions', 'name')
+                    ->where('school_id', $session->school_id)
+                    ->ignore($session->id),
+            ],
             'startDate' => ['sometimes', 'nullable', 'date'],
             'endDate' => ['sometimes', 'nullable', 'date'],
             'isCurrent' => ['sometimes', 'boolean'],
