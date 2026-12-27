@@ -1121,11 +1121,30 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Exam Fee\",\n  \"category\": \"exam\",\n  \"frequency\": \"per_term\",\n  \"classApplicability\": [\"all\"],\n  \"amount\": 500\n}"
+              "raw": "{\n  \"name\": \"Monthly Fee - Class 2\",\n  \"category\": \"1\",\n  \"frequency\": \"monthly\",\n  \"academicYear\": \"2026\",\n  \"classApplicability\": [\"Class 2\"],\n  \"amount\": 1500,\n  \"dueDayOfMonth\": 10,\n  \"lateFineAmount\": 100\n}"
             },
             "url": "{{baseUrl}}/fees/structures"
           }
         },
+        {
+          "name": "Bulk Create Fee Structures",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"items\": [\n    {\n      \"name\": \"Monthly Fee - Class 2\",\n      \"category\": \"1\",\n      \"frequency\": \"monthly\",\n      \"academicYear\": \"2026\",\n      \"classApplicability\": [\"Class 2\"],\n      \"amount\": 1500,\n      \"dueDayOfMonth\": 10,\n      \"lateFineAmount\": 100\n    }\n  ]\n}" },
+            "url": "{{baseUrl}}/fees/structures/bulk"
+          }
+        },
+        {
+          "name": "Toggle Fee Structure Active/Inactive",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"isActive\": false\n}" },
+            "url": "{{baseUrl}}/fees/structures/1/status"
+          }
+        },
+        { "name": "Delete Fee Structure", "request": { "method": "DELETE", "url": "{{baseUrl}}/fees/structures/1" } },
         {
           "name": "Fee Financial Summary",
           "request": {

@@ -969,5 +969,45 @@ class OwnerApiTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseMissing('fee_categories', ['id' => $categoryId]);
+
+        // Bulk create class-wise fee structures + toggle status + delete
+        $bulkRes = $this->withToken($token)
+            ->postJson('/api/v1/fees/structures/bulk', [
+                'items' => [
+                    [
+                        'name' => 'Monthly Fee - Class 2',
+                        'category' => '1',
+                        'frequency' => 'monthly',
+                        'academicYear' => '2026',
+                        'classApplicability' => ['Class 2'],
+                        'amount' => 1500,
+                        'dueDayOfMonth' => 10,
+                        'lateFineAmount' => 100,
+                    ],
+                    [
+                        'name' => 'Monthly Fee - Class One',
+                        'category' => '1',
+                        'frequency' => 'monthly',
+                        'academicYear' => '2026',
+                        'classApplicability' => ['Class One'],
+                        'amount' => 1500,
+                        'dueDayOfMonth' => 10,
+                        'lateFineAmount' => 100,
+                    ],
+                ],
+            ])
+            ->assertStatus(201)
+            ->assertJsonCount(2, 'data');
+
+        $structureId = $bulkRes->json('data.0.id');
+
+        $this->withToken($token)
+            ->patchJson("/api/v1/fees/structures/{$structureId}/status", ['isActive' => false])
+            ->assertOk()
+            ->assertJsonPath('data.isActive', false);
+
+        $this->withToken($token)
+            ->deleteJson("/api/v1/fees/structures/{$structureId}")
+            ->assertOk();
     }
 }

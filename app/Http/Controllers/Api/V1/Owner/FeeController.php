@@ -14,6 +14,7 @@ use App\Traits\ApiResponse;
 use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class FeeController extends Controller
 {
@@ -21,9 +22,19 @@ class FeeController extends Controller
 
     public function structures(Request $request): JsonResponse
     {
-        $structures = FeeStructure::where('school_id', $this->schoolId($request))
-            ->orderBy('category')
-            ->get();
+        $query = FeeStructure::where('school_id', $this->schoolId($request));
+
+        if ($request->filled('category')) {
+            $query->where('category', (string) $request->query('category'));
+        }
+        if ($request->filled('isActive')) {
+            $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
+        }
+        if ($request->filled('academicYear')) {
+            $query->where('academic_year', $request->query('academicYear'));
+        }
+
+        $structures = $query->orderByDesc('id')->get();
 
         return $this->success(FeeStructureResource::collection($structures)->resolve(), 'Fee structures retrieved');
     }
@@ -33,7 +44,7 @@ class FeeController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'nameBn' => ['nullable', 'string', 'max:255'],
-            'category' => ['required', 'in:tuition,admission,session,exam,lab,transport,sports,other'],
+            'category' => ['required', 'string', 'max:100'],
             'frequency' => ['required', 'in:monthly,annual,per_term,one_time'],
             'academicYear' => ['nullable', 'string', 'max:20'],
             'classApplicability' => ['required', 'array'],
@@ -48,7 +59,7 @@ class FeeController extends Controller
             'school_id' => $this->schoolId($request),
             'name' => $validated['name'],
             'name_bn' => $validated['nameBn'] ?? null,
-            'category' => $validated['category'],
+            'category' => (string) $validated['category'],
             'frequency' => $validated['frequency'],
             'academic_year' => $validated['academicYear'] ?? date('Y'),
             'class_applicability' => $validated['classApplicability'],
@@ -62,6 +73,50 @@ class FeeController extends Controller
         return $this->success((new FeeStructureResource($structure))->resolve(), 'Fee structure created', 201);
     }
 
+    public function bulkStoreStructures(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.name' => ['required', 'string', 'max:255'],
+            'items.*.nameBn' => ['nullable', 'string', 'max:255'],
+            'items.*.category' => ['required', 'string', 'max:100'],
+            'items.*.frequency' => ['required', 'in:monthly,annual,per_term,one_time'],
+            'items.*.academicYear' => ['nullable', 'string', 'max:20'],
+            'items.*.classApplicability' => ['required', 'array'],
+            'items.*.amount' => ['required', 'numeric', 'min:0'],
+            'items.*.dueDayOfMonth' => ['nullable', 'integer', 'min:1', 'max:31'],
+            'items.*.lateFineAmount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.isActive' => ['nullable', 'boolean'],
+            'items.*.description' => ['nullable', 'string'],
+        ]);
+
+        $created = DB::transaction(function () use ($schoolId, $validated): array {
+            $rows = [];
+            foreach ($validated['items'] as $item) {
+                $rows[] = FeeStructure::create([
+                    'school_id' => $schoolId,
+                    'name' => $item['name'],
+                    'name_bn' => $item['nameBn'] ?? null,
+                    'category' => (string) $item['category'],
+                    'frequency' => $item['frequency'],
+                    'academic_year' => $item['academicYear'] ?? date('Y'),
+                    'class_applicability' => $item['classApplicability'],
+                    'amount' => $item['amount'],
+                    'due_day_of_month' => $item['dueDayOfMonth'] ?? 10,
+                    'late_fine_amount' => $item['lateFineAmount'] ?? 0,
+                    'is_active' => $item['isActive'] ?? true,
+                    'description' => $item['description'] ?? null,
+                ]);
+            }
+
+            return $rows;
+        });
+
+        return $this->success(FeeStructureResource::collection($created)->resolve(), 'Fee structures created', 201);
+    }
+
     public function updateStructure(Request $request, FeeStructure $feeStructure): JsonResponse
     {
         abort_if($feeStructure->school_id !== $this->schoolId($request), 404);
@@ -69,7 +124,12 @@ class FeeController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
             'nameBn' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'category' => ['sometimes', 'string', 'max:100'],
+            'frequency' => ['sometimes', 'in:monthly,annual,per_term,one_time'],
+            'academicYear' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'classApplicability' => ['sometimes', 'array'],
             'amount' => ['sometimes', 'numeric', 'min:0'],
+            'dueDayOfMonth' => ['sometimes', 'integer', 'min:1', 'max:31'],
             'lateFineAmount' => ['sometimes', 'numeric', 'min:0'],
             'isActive' => ['sometimes', 'boolean'],
             'description' => ['sometimes', 'nullable', 'string'],
@@ -78,13 +138,36 @@ class FeeController extends Controller
         $feeStructure->update([
             'name' => $validated['name'] ?? $feeStructure->name,
             'name_bn' => array_key_exists('nameBn', $validated) ? $validated['nameBn'] : $feeStructure->name_bn,
+            'category' => isset($validated['category']) ? (string) $validated['category'] : $feeStructure->category,
+            'frequency' => $validated['frequency'] ?? $feeStructure->frequency,
+            'academic_year' => array_key_exists('academicYear', $validated) ? $validated['academicYear'] : $feeStructure->academic_year,
+            'class_applicability' => $validated['classApplicability'] ?? $feeStructure->class_applicability,
             'amount' => $validated['amount'] ?? $feeStructure->amount,
+            'due_day_of_month' => $validated['dueDayOfMonth'] ?? $feeStructure->due_day_of_month,
             'late_fine_amount' => $validated['lateFineAmount'] ?? $feeStructure->late_fine_amount,
             'is_active' => $validated['isActive'] ?? $feeStructure->is_active,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $feeStructure->description,
         ]);
 
         return $this->success((new FeeStructureResource($feeStructure))->resolve(), 'Fee structure updated');
+    }
+
+    public function toggleStructureStatus(Request $request, FeeStructure $feeStructure): JsonResponse
+    {
+        abort_if($feeStructure->school_id !== $this->schoolId($request), 404);
+
+        $validated = $request->validate([
+            'isActive' => ['sometimes', 'boolean'],
+        ]);
+
+        $feeStructure->update([
+            'is_active' => $validated['isActive'] ?? ! $feeStructure->is_active,
+        ]);
+
+        return $this->success(
+            (new FeeStructureResource($feeStructure))->resolve(),
+            $feeStructure->is_active ? 'Fee structure activated' : 'Fee structure deactivated'
+        );
     }
 
     public function destroyStructure(Request $request, FeeStructure $feeStructure): JsonResponse
@@ -207,7 +290,7 @@ class FeeController extends Controller
         $invoice = FeeInvoice::create([
             'school_id' => $this->schoolId($request),
             'branch_id' => $validated['branchId'] ?? null,
-            'receipt_number' => 'RCP-' . strtoupper(uniqid()),
+            'receipt_number' => 'RCP-'.strtoupper(uniqid()),
             'student_id' => $validated['studentId'],
             'academic_year' => $validated['academicYear'] ?? date('Y'),
             'billing_month' => $validated['billingMonth'],

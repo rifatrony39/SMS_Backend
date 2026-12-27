@@ -125,7 +125,9 @@ Route::prefix('v1')->group(function (): void {
             Route::apiResource('categories', FeeCategoryController::class);
             Route::get('structures', [FeeController::class, 'structures']);
             Route::post('structures', [FeeController::class, 'storeStructure']);
+            Route::post('structures/bulk', [FeeController::class, 'bulkStoreStructures']);
             Route::put('structures/{feeStructure}', [FeeController::class, 'updateStructure']);
+            Route::patch('structures/{feeStructure}/status', [FeeController::class, 'toggleStructureStatus']);
             Route::delete('structures/{feeStructure}', [FeeController::class, 'destroyStructure']);
             Route::get('summary', [FeeController::class, 'summary']);
             Route::get('collections', [FeeController::class, 'collections']);
