@@ -26,8 +26,9 @@ class ExamController extends Controller
         if ($request->filled('status') && $request->query('status') !== 'all') {
             $query->where('status', $request->query('status'));
         }
-        if ($request->filled('session')) {
-            $query->where('session', $request->query('session'));
+        $session = $request->query('session') ?? $request->query('academicYear') ?? $request->query('sessionYear');
+        if ($session !== null && $session !== '' && $session !== 'all') {
+            $query->where('session', $session);
         }
         if ($request->filled('search')) {
             $search = $request->query('search');

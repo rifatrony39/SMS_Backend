@@ -57,7 +57,7 @@ class ExamResultService
     {
         $policy = self::policyFor($exam);
         $components = $policy['components'];
-        $students = $this->students($section);
+        $students = $this->students($section, $exam->session);
         $tiers = $this->tiers($exam->school_id);
 
         $mainMarks = StudentMarkEntry::where('exam_id', $exam->id)
@@ -170,6 +170,7 @@ class ExamResultService
     {
         $allocated = SubjectTeacherAllocation::where('school_id', $exam->school_id)
             ->where('section_id', $section->id)
+            ->when($exam->session, fn ($q) => $q->where('session_id', $exam->session))
             ->pluck('subject_id')
             ->all();
         $submissions = ExamMarkSubmission::with(['submitter', 'section.academicClass', 'subject'])
@@ -178,7 +179,7 @@ class ExamResultService
             ->get()
             ->keyBy('subject_id');
         $marked = StudentMarkEntry::where('exam_id', $exam->id)
-            ->whereIn('student_id', $this->students($section)->pluck('id'))
+            ->whereIn('student_id', $this->students($section, $exam->session)->pluck('id'))
             ->distinct()
             ->pluck('subject_id')
             ->all();
@@ -277,6 +278,7 @@ class ExamResultService
             ->whereIn('class_id', $exam->target_class_ids ?? [])
             ->whereIn('id', Student::where('school_id', $exam->school_id)
                 ->where('status', 'active')
+                ->when($exam->session, fn ($q) => $q->where('session_year', $exam->session))
                 ->whereNotIn('id', $processed)
                 ->select('section_id'))
             ->get()
@@ -316,11 +318,12 @@ class ExamResultService
     /**
      * @return Collection<int, Student>
      */
-    private function students(ClassSection $section): Collection
+    private function students(ClassSection $section, ?string $session = null): Collection
     {
         return Student::where('school_id', $section->school_id)
             ->where('section_id', $section->id)
             ->where('status', 'active')
+            ->when($session, fn ($q) => $q->where('session_year', $session))
             ->get()
             ->sortBy('roll_number', SORT_NATURAL)
             ->values();

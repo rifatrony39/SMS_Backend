@@ -18,14 +18,22 @@ class SeatPlanController extends Controller
         $validated = $request->validate([
             'classId' => ['required', 'integer', 'exists:academic_classes,id'],
             'sectionId' => ['nullable', 'string'],
+            'sessionYear' => ['nullable', 'string', 'max:32'],
+            'sessionId' => ['nullable', 'string', 'max:32'],
             'examName' => ['nullable', 'string', 'max:255'],
             'search' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $sessionYear = $validated['sessionYear'] ?? $validated['sessionId'] ?? null;
 
         $query = Student::with(['academicClass', 'section'])
             ->where('school_id', $this->schoolId($request))
             ->where('class_id', $validated['classId'])
             ->where('status', 'active');
+
+        if (! empty($sessionYear) && $sessionYear !== 'all') {
+            $query->where('session_year', $sessionYear);
+        }
 
         if (! empty($validated['sectionId']) && $validated['sectionId'] !== 'all') {
             $query->where('section_id', $validated['sectionId']);
@@ -55,6 +63,7 @@ class SeatPlanController extends Controller
             'photoUrl' => $s->photo_url,
             'className' => $s->academicClass?->name,
             'sectionName' => $s->section?->name,
+            'sessionYear' => $s->session_year,
             'roomNumber' => $s->section?->room_number,
         ])->values()->all();
 

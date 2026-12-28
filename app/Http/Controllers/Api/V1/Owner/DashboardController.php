@@ -20,23 +20,34 @@ class DashboardController extends Controller
     public function metrics(Request $request): JsonResponse
     {
         $schoolId = $this->schoolId($request);
+        $sessionYear = $request->query('sessionYear') ?? $request->query('academicYear') ?? $request->query('sessionId');
+        $hasSession = $sessionYear !== null && $sessionYear !== '' && $sessionYear !== 'all';
 
-        $totalStudents = Student::where('school_id', $schoolId)->where('status', 'active')->count();
+        $studentQuery = Student::where('school_id', $schoolId)->where('status', 'active');
+        if ($hasSession) {
+            $studentQuery->where('session_year', (string) $sessionYear);
+        }
+        $totalStudents = $studentQuery->count();
+
         $totalTeachers = Teacher::where('school_id', $schoolId)->where('category', 'teacher')->where('status', 'active')->count();
         $totalStaff = Teacher::where('school_id', $schoolId)->where('category', 'staff')->where('status', 'active')->count();
 
-        $todayFeesCollected = (float) FeeInvoice::where('school_id', $schoolId)
-            ->whereDate('paid_at', today())
-            ->sum('paid_amount');
-
-        $monthlyRevenue = (float) FeeInvoice::where('school_id', $schoolId)
+        $todayFeesQuery = FeeInvoice::where('school_id', $schoolId)->whereDate('paid_at', today());
+        $monthlyRevenueQuery = FeeInvoice::where('school_id', $schoolId)
             ->whereMonth('paid_at', now()->month)
-            ->whereYear('paid_at', now()->year)
-            ->sum('paid_amount');
+            ->whereYear('paid_at', now()->year);
+        $totalDueQuery = FeeInvoice::where('school_id', $schoolId)
+            ->whereIn('status', ['unpaid', 'partial', 'overdue']);
 
-        $totalDue = (float) FeeInvoice::where('school_id', $schoolId)
-            ->whereIn('status', ['unpaid', 'partial', 'overdue'])
-            ->sum('due_amount');
+        if ($hasSession) {
+            $todayFeesQuery->where('academic_year', (string) $sessionYear);
+            $monthlyRevenueQuery->where('academic_year', (string) $sessionYear);
+            $totalDueQuery->where('academic_year', (string) $sessionYear);
+        }
+
+        $todayFeesCollected = (float) $todayFeesQuery->sum('paid_amount');
+        $monthlyRevenue = (float) $monthlyRevenueQuery->sum('paid_amount');
+        $totalDue = (float) $totalDueQuery->sum('due_amount');
 
         return $this->success([
             'totalStudents' => $totalStudents,
@@ -77,8 +88,17 @@ class DashboardController extends Controller
     public function activities(Request $request): JsonResponse
     {
         $schoolId = $this->schoolId($request);
+        $sessionYear = $request->query('sessionYear') ?? $request->query('academicYear') ?? $request->query('sessionId');
+        $hasSession = $sessionYear !== null && $sessionYear !== '' && $sessionYear !== 'all';
 
-        $recentStudents = Student::where('school_id', $schoolId)
+        $recentStudentsQuery = Student::where('school_id', $schoolId);
+        $recentPaymentsQuery = FeeInvoice::where('school_id', $schoolId)->whereNotNull('paid_at');
+        if ($hasSession) {
+            $recentStudentsQuery->where('session_year', (string) $sessionYear);
+            $recentPaymentsQuery->where('academic_year', (string) $sessionYear);
+        }
+
+        $recentStudents = $recentStudentsQuery
             ->latest()
             ->limit(5)
             ->get()
@@ -89,8 +109,7 @@ class DashboardController extends Controller
                 'timestamp' => $s->created_at?->toISOString(),
             ]);
 
-        $recentPayments = FeeInvoice::where('school_id', $schoolId)
-            ->whereNotNull('paid_at')
+        $recentPayments = $recentPaymentsQuery
             ->latest('paid_at')
             ->limit(5)
             ->get()

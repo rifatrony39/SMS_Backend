@@ -103,6 +103,9 @@ class TeacherAssignmentController extends Controller
             ? Student::where('school_id', $schoolId)
                 ->whereIn('section_id', $sectionIds)
                 ->where('status', 'active')
+                ->when($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all', function ($q) use ($sessionFilter): void {
+                    $q->where('session_year', $sessionFilter);
+                })
                 ->selectRaw('section_id, count(*) as total')
                 ->groupBy('section_id')
                 ->pluck('total', 'section_id')
@@ -177,6 +180,9 @@ class TeacherAssignmentController extends Controller
             ? Student::where('school_id', $schoolId)
                 ->whereIn('section_id', $sectionIds)
                 ->where('status', 'active')
+                ->when($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all', function ($q) use ($sessionFilter): void {
+                    $q->where('session_year', $sessionFilter);
+                })
                 ->selectRaw('section_id, count(*) as total')
                 ->groupBy('section_id')
                 ->pluck('total', 'section_id')
