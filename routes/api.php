@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\Owner\ExaminationController;
 use App\Http\Controllers\Api\V1\Owner\ExamResultController;
 use App\Http\Controllers\Api\V1\Owner\FeeCategoryController;
 use App\Http\Controllers\Api\V1\Owner\FeeController;
+use App\Http\Controllers\Api\V1\Owner\FinanceEntryController;
 use App\Http\Controllers\Api\V1\Owner\OwnerSettingsController;
 use App\Http\Controllers\Api\V1\Owner\PayrollController;
 use App\Http\Controllers\Api\V1\Owner\SchoolProfileController;
@@ -137,6 +138,18 @@ Route::prefix('v1')->group(function (): void {
             Route::get('waivers', [FeeController::class, 'waivers']);
             Route::post('waivers', [FeeController::class, 'storeWaiver']);
             Route::patch('waivers/{waiver}/review', [FeeController::class, 'reviewWaiver']);
+        });
+
+        // Income & Expenses Ledger (Owner, Super Admin, School Admin/Admin, Accountant)
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin,accountant'])->prefix('finance')->group(function (): void {
+            Route::get('overview', [FinanceEntryController::class, 'overview']);
+            Route::get('transactions', [FinanceEntryController::class, 'transactions']);
+            Route::get('reports', [FinanceEntryController::class, 'reports']);
+            Route::get('entries/summary', [FinanceEntryController::class, 'summary']);
+            Route::get('entries', [FinanceEntryController::class, 'index']);
+            Route::post('entries', [FinanceEntryController::class, 'store']);
+            Route::put('entries/{financeEntry}', [FinanceEntryController::class, 'update']);
+            Route::delete('entries/{financeEntry}', [FinanceEntryController::class, 'destroy']);
         });
 
         // School Owner & Super Admin Governance Routes

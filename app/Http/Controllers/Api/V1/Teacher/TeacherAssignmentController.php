@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\StudentResource;
 use App\Http\Resources\TeacherResource;
 use App\Models\ClassSection;
+use App\Models\SectionClassTeacher;
 use App\Models\Student;
 use App\Models\SubjectTeacherAllocation;
 use App\Models\Teacher;
@@ -67,17 +68,28 @@ class TeacherAssignmentController extends Controller
             ], 'No teacher profile linked to this account');
         }
 
-        $classTeacherSections = ClassSection::with('academicClass')
-            ->where('school_id', $schoolId)
-            ->where('class_teacher_id', $teacher->id)
-            ->get();
+        $sessionFilter = $request->query('sessionYear') ?? $request->query('academicYear') ?? $request->query('sessionId');
+
+        $classTeacherQuery = SectionClassTeacher::where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $classTeacherQuery->where('session_id', $sessionFilter);
+        }
+        $classTeacherSectionIds = $classTeacherQuery->pluck('section_id')->unique()->values();
+
+        $classTeacherSections = $classTeacherSectionIds->isNotEmpty()
+            ? ClassSection::with('academicClass')
+                ->where('school_id', $schoolId)
+                ->whereIn('id', $classTeacherSectionIds)
+                ->get()
+            : collect();
 
         $allocationQuery = SubjectTeacherAllocation::with(['academicClass', 'section', 'subject'])
             ->where('school_id', $schoolId)
             ->where('teacher_id', $teacher->id);
 
-        if ($request->filled('sessionId')) {
-            $allocationQuery->where('session_id', $request->query('sessionId'));
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $allocationQuery->where('session_id', $sessionFilter);
         }
 
         $allocations = $allocationQuery->get();
@@ -129,17 +141,28 @@ class TeacherAssignmentController extends Controller
             ], 'No teacher profile linked to this account');
         }
 
-        $classTeacherSections = ClassSection::with('academicClass')
-            ->where('school_id', $schoolId)
-            ->where('class_teacher_id', $teacher->id)
-            ->get();
+        $sessionFilter = $request->query('sessionYear') ?? $request->query('academicYear') ?? $request->query('sessionId');
+
+        $classTeacherQuery = SectionClassTeacher::where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $classTeacherQuery->where('session_id', $sessionFilter);
+        }
+        $classTeacherSectionIds = $classTeacherQuery->pluck('section_id')->unique()->values();
+
+        $classTeacherSections = $classTeacherSectionIds->isNotEmpty()
+            ? ClassSection::with('academicClass')
+                ->where('school_id', $schoolId)
+                ->whereIn('id', $classTeacherSectionIds)
+                ->get()
+            : collect();
 
         $allocationQuery = SubjectTeacherAllocation::with(['academicClass', 'section', 'subject'])
             ->where('school_id', $schoolId)
             ->where('teacher_id', $teacher->id);
 
-        if ($request->filled('sessionId')) {
-            $allocationQuery->where('session_id', $request->query('sessionId'));
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $allocationQuery->where('session_id', $sessionFilter);
         }
 
         $allocations = $allocationQuery->get();
@@ -261,15 +284,20 @@ class TeacherAssignmentController extends Controller
             );
         }
 
-        $classTeacherSectionIds = ClassSection::where('school_id', $schoolId)
-            ->where('class_teacher_id', $teacher->id)
-            ->pluck('id');
+        $sessionFilter = $request->query('sessionYear') ?? $request->query('academicYear') ?? $request->query('sessionId');
+
+        $classTeacherQuery = SectionClassTeacher::where('school_id', $schoolId)
+            ->where('teacher_id', $teacher->id);
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $classTeacherQuery->where('session_id', $sessionFilter);
+        }
+        $classTeacherSectionIds = $classTeacherQuery->pluck('section_id')->unique()->values();
 
         $allocationQuery = SubjectTeacherAllocation::where('school_id', $schoolId)
             ->where('teacher_id', $teacher->id);
 
-        if ($request->filled('sessionId')) {
-            $allocationQuery->where('session_id', $request->query('sessionId'));
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $allocationQuery->where('session_id', $sessionFilter);
         }
         if ($request->filled('subjectId')) {
             $allocationQuery->where('subject_id', $request->query('subjectId'));
@@ -303,6 +331,9 @@ class TeacherAssignmentController extends Controller
             ->where('school_id', $schoolId)
             ->whereIn('section_id', $allowedSectionIds);
 
+        if ($sessionFilter !== null && $sessionFilter !== '' && $sessionFilter !== 'all') {
+            $query->where('session_year', $sessionFilter);
+        }
         if ($request->filled('classId')) {
             $query->where('class_id', $request->query('classId'));
         }

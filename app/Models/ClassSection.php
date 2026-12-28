@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ClassSection extends Model
 {
@@ -37,5 +38,10 @@ class ClassSection extends Model
     public function classTeacher(): BelongsTo
     {
         return $this->belongsTo(Teacher::class, 'class_teacher_id');
+    }
+
+    public function sectionClassTeachers(): HasMany
+    {
+        return $this->hasMany(SectionClassTeacher::class, 'section_id');
     }
 }

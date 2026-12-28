@@ -184,11 +184,98 @@ class FeeController extends Controller
         $fiscalYear = $request->query('fiscalYear', date('Y'));
 
         $invoices = FeeInvoice::where('school_id', $schoolId);
+        if ($request->filled('fiscalYear')) {
+            $invoices->where('academic_year', $request->query('fiscalYear'));
+        }
         $projected = (float) (clone $invoices)->sum('net_payable');
         $collected = (float) (clone $invoices)->sum('paid_amount');
-        $due = (float) (clone $invoices)->sum('due_amount');
         $waivers = (float) (clone $invoices)->sum('waiver_discount');
-        $defaultersCount = (clone $invoices)->whereIn('status', ['unpaid', 'partial', 'overdue'])->distinct('student_id')->count('student_id');
+
+        // Calculate real unpaid due across all active students vs configured FeeStructures
+        $studentQuery = \App\Models\Student::with('academicClass')
+            ->where('school_id', $schoolId)
+            ->where('status', 'active');
+        if ($request->filled('fiscalYear')) {
+            $studentQuery->where('session_year', $request->query('fiscalYear'));
+        }
+        $studentsList = $studentQuery->get();
+
+        $structureQuery = FeeStructure::where('school_id', $schoolId)->where('is_active', true);
+        if ($request->filled('fiscalYear')) {
+            $structureQuery->where('academic_year', $request->query('fiscalYear'));
+        }
+        $structuresList = $structureQuery->get();
+
+        $sessionsByName = \App\Models\AcademicSession::where('school_id', $schoolId)
+            ->get()
+            ->keyBy('name');
+        $nowMonth = now()->startOfMonth();
+        $currentYearInt = (int) date('Y');
+        $currentMonthInt = (int) date('n');
+
+        $allInvoices = (clone $invoices)->get()->groupBy('student_id');
+        $due = 0.0;
+        $defaultersCount = 0;
+
+        foreach ($studentsList as $stu) {
+            $className = strtolower(trim((string) ($stu->academicClass?->name ?? '')));
+            $stuYear = (string) ($stu->session_year ?? '');
+
+            // Determine how many months have elapsed (due so far) for this student's session
+            $sessionModel = $sessionsByName->get($stuYear);
+            $sessionStarted = true;
+            $elapsedMonths = $currentMonthInt;
+
+            if ($sessionModel && $sessionModel->start_date) {
+                $startMonth = $sessionModel->start_date->copy()->startOfMonth();
+                $endMonth = $sessionModel->end_date
+                    ? $sessionModel->end_date->copy()->startOfMonth()
+                    : $startMonth->copy()->addMonths(11);
+
+                if ($nowMonth->lt($startMonth)) {
+                    $sessionStarted = false;
+                    $elapsedMonths = 0;
+                } elseif ($nowMonth->gt($endMonth)) {
+                    $elapsedMonths = min(12, $startMonth->diffInMonths($endMonth) + 1);
+                } else {
+                    $elapsedMonths = min(12, $startMonth->diffInMonths($nowMonth) + 1);
+                }
+            } elseif (preg_match('/\d{4}/', $stuYear, $m)) {
+                $yr = (int) $m[0];
+                if ($yr > $currentYearInt) {
+                    $sessionStarted = false;
+                    $elapsedMonths = 0;
+                } elseif ($yr < $currentYearInt) {
+                    $elapsedMonths = 12;
+                } else {
+                    $elapsedMonths = $currentMonthInt;
+                }
+            }
+
+            $expected = (float) ($stu->previous_session_due ?? 0);
+            if ($sessionStarted) {
+                foreach ($structuresList as $fs) {
+                    if ($fs->academic_year && $stuYear && (string) $fs->academic_year !== $stuYear) {
+                        continue;
+                    }
+                    $app = array_map(fn ($c) => strtolower(trim((string) $c)), $fs->class_applicability ?? []);
+                    if (! in_array('all', $app, true) && ($className === '' || ! in_array($className, $app, true))) {
+                        continue;
+                    }
+                    $amt = (float) $fs->amount;
+                    $expected += $fs->frequency === 'monthly' ? ($amt * $elapsedMonths) : $amt;
+                }
+            }
+
+            $stuInvoices = $allInvoices->get($stu->id, collect());
+            $settled = (float) $stuInvoices->sum(fn ($inv) => max(0, (float) $inv->paid_amount + (float) $inv->waiver_discount - (float) $inv->late_fine));
+            $stuDue = max(0.0, $expected - $settled);
+            if ($stuDue > 0) {
+                $due += $stuDue;
+                $defaultersCount++;
+            }
+        }
+
         $rate = $projected > 0 ? round(($collected / $projected) * 100, 1) : 0.0;
 
         $channelLabels = [
