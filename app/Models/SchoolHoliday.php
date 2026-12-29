@@ -12,6 +12,7 @@ class SchoolHoliday extends Model
 
     protected $fillable = [
         'school_id',
+        'academic_year',
         'name',
         'name_bn',
         'start_date',

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\Owner\AcademicCalendarController;
 use App\Http\Controllers\Api\V1\Owner\AcademicClassController;
 use App\Http\Controllers\Api\V1\Owner\AcademicSessionController;
 use App\Http\Controllers\Api\V1\Owner\BranchController;
@@ -44,6 +45,14 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/schools/{school}/settings', [TenantController::class, 'settings']);
         Route::put('/schools/{school}/settings', [TenantController::class, 'updateSettings']);
         Route::get('/schools/{school}/branches', [TenantController::class, 'branches']);
+
+        // Academic Calendar (Viewable by all authenticated school roles; managed by Owner/Admin)
+        Route::get('/academics/calendar', [AcademicCalendarController::class, 'index']);
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin'])->prefix('academics/calendar')->group(function (): void {
+            Route::post('holidays', [AcademicCalendarController::class, 'store']);
+            Route::put('holidays/{holiday}', [AcademicCalendarController::class, 'update']);
+            Route::delete('holidays/{holiday}', [AcademicCalendarController::class, 'destroy']);
+        });
 
         // Shared School Portal Routes (Owner, Super Admin, School Admin/Admin, Teacher)
         Route::middleware(['role:school_owner,super_admin,school_admin,admin,teacher'])->group(function (): void {
@@ -150,6 +159,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('entries', [FinanceEntryController::class, 'store']);
             Route::put('entries/{financeEntry}', [FinanceEntryController::class, 'update']);
             Route::delete('entries/{financeEntry}', [FinanceEntryController::class, 'destroy']);
+        });
+
+        // Admin & Owner Operational Dashboard
+        Route::middleware(['role:school_owner,super_admin,school_admin,admin'])->group(function (): void {
+            Route::get('/admin/dashboard', [DashboardController::class, 'adminOverview']);
         });
 
         // School Owner & Super Admin Governance Routes

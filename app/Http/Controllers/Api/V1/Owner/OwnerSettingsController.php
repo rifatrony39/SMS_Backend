@@ -45,6 +45,7 @@ class OwnerSettingsController extends Controller
     {
         return [
             'id' => (string) $holiday->id,
+            'academicYear' => $holiday->academic_year ?? ($holiday->start_date?->format('Y') ?? date('Y')),
             'name' => $holiday->name,
             'nameBn' => $holiday->name_bn ?? $holiday->name,
             'startDate' => $holiday->start_date?->format('Y-m-d'),
@@ -291,6 +292,7 @@ class OwnerSettingsController extends Controller
 
                 $holiday = SchoolHoliday::create([
                     'school_id' => $schoolId,
+                    'academic_year' => $h['academicYear'] ?? $start->format('Y'),
                     'name' => $h['name'],
                     'name_bn' => $h['nameBn'] ?? $h['name'],
                     'start_date' => $start->toDateString(),
@@ -375,6 +377,7 @@ class OwnerSettingsController extends Controller
     public function storeHoliday(Request $request): JsonResponse
     {
         $validated = $request->validate([
+            'academicYear' => ['nullable', 'string', 'max:32'],
             'name' => ['required', 'string', 'max:255'],
             'nameBn' => ['nullable', 'string', 'max:255'],
             'startDate' => ['required', 'date'],
@@ -388,6 +391,7 @@ class OwnerSettingsController extends Controller
 
         $holiday = SchoolHoliday::create([
             'school_id' => $this->schoolId($request),
+            'academic_year' => $validated['academicYear'] ?? $start->format('Y'),
             'name' => $validated['name'],
             'name_bn' => $validated['nameBn'] ?? $validated['name'],
             'start_date' => $start->toDateString(),
