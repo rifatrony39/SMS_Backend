@@ -4,6 +4,12 @@ namespace App\Http\Controllers\Api\V1\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\StudentResource;
+use App\Models\AcademicClass;
+use App\Models\ClassSection;
+use App\Models\Exam;
+use App\Models\ExamResult;
+use App\Models\FeeInvoice;
+use App\Models\FeeStructure;
 use App\Models\Student;
 use App\Models\StudentAcademicRecord;
 use App\Traits\ApiResponse;
@@ -47,6 +53,46 @@ class StudentController extends Controller
         $perPage = (int) $request->query('perPage', 20);
         $paginator = $query->orderBy('class_id')->orderBy('roll_number')->paginate($perPage);
 
+        if (filter_var($request->query('withPromotionMeta', false), FILTER_VALIDATE_BOOLEAN)) {
+            $schoolId = $this->schoolId($request);
+            $studentIds = $paginator->getCollection()->pluck('id');
+            if ($studentIds->isNotEmpty()) {
+                $results = ExamResult::where('school_id', $schoolId)
+                    ->whereIn('student_id', $studentIds)
+                    ->orderByDesc('id')
+                    ->get()
+                    ->groupBy('student_id');
+
+                $examsById = Exam::where('school_id', $schoolId)
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($paginator->getCollection() as $stu) {
+                    $stuResults = $results->get($stu->id, collect());
+                    $match = $stuResults->first(function (ExamResult $r) use ($examsById, $stu): bool {
+                        $ex = $examsById->get($r->exam_id);
+                        if (! $ex || ($stu->session_year && $ex->session !== $stu->session_year)) {
+                            return false;
+                        }
+                        $term = strtolower((string) $ex->term);
+                        return str_contains($term, 'annual') || str_contains($term, 'final');
+                    }) ?? $stuResults->first(function (ExamResult $r) use ($examsById, $stu): bool {
+                        $ex = $examsById->get($r->exam_id);
+                        return $ex && (! $stu->session_year || $ex->session === $stu->session_year);
+                    }) ?? $stuResults->first();
+
+                    $stu->setAttribute('exam_total_marks', $match?->total_marks !== null ? (float) $match->total_marks : null);
+                    $stu->setAttribute('exam_merit_rank', $match?->merit_rank);
+                    $stu->setAttribute(
+                        'suggested_new_roll',
+                        ($match && $match->merit_rank)
+                            ? str_pad((string) $match->merit_rank, 2, '0', STR_PAD_LEFT)
+                            : $stu->roll_number
+                    );
+                }
+            }
+        }
+
         return $this->paginated($paginator, StudentResource::class, 'Students retrieved');
     }
 
@@ -70,7 +116,10 @@ class StudentController extends Controller
     }
 
     /**
-     * Generate next roll number (+1 from the highest existing roll in the same class, section, and session).
+     * Generate next roll number for a new admission.
+     * Reserves roll slots 1..N for unpromoted students in the feeder (previous) class
+     * so new admissions start after expected promoted students, and fills gaps once
+     * feeder promotion is complete.
      */
     private function generateNextRollNumber(int $schoolId, int $classId, int $sectionId, string $sessionYear): string
     {
@@ -78,16 +127,65 @@ class StudentController extends Controller
             ->where('class_id', $classId)
             ->where('section_id', $sectionId)
             ->where('session_year', $sessionYear)
+            ->where('status', 'active')
             ->pluck('roll_number');
 
+        $usedInts = [];
         $maxRoll = 0;
         foreach ($existingRolls as $roll) {
             if (is_numeric($roll)) {
-                $maxRoll = max($maxRoll, (int) $roll);
+                $val = (int) $roll;
+                if ($val > 0) {
+                    $usedInts[$val] = true;
+                    $maxRoll = max($maxRoll, $val);
+                }
             }
         }
 
-        return str_pad((string) ($maxRoll + 1), 2, '0', STR_PAD_LEFT);
+        // Check expected unpromoted students from the feeder (previous) class
+        $reservedCount = 0;
+        $targetClass = AcademicClass::find($classId);
+        $targetSection = ClassSection::find($sectionId);
+
+        if ($targetClass) {
+            $feederClass = AcademicClass::where('school_id', $schoolId)
+                ->where('numeric_order', '<', $targetClass->numeric_order)
+                ->orderByDesc('numeric_order')
+                ->first();
+
+            if ($feederClass) {
+                $feederQuery = Student::where('school_id', $schoolId)
+                    ->where('class_id', $feederClass->id)
+                    ->where('session_year', '<', $sessionYear)
+                    ->where('status', 'active');
+
+                if ($targetSection) {
+                    $matchingFeederSection = ClassSection::where('school_id', $schoolId)
+                        ->where('class_id', $feederClass->id)
+                        ->where('name', $targetSection->name)
+                        ->first();
+                    if ($matchingFeederSection) {
+                        $feederQuery->where('section_id', $matchingFeederSection->id);
+                    }
+                }
+
+                $reservedCount = $feederQuery->count();
+            }
+        }
+
+        // If feeder students are still pending promotion, reserve 1..reservedCount
+        if ($reservedCount > 0) {
+            $next = max($reservedCount, $maxRoll) + 1;
+            return str_pad((string) $next, 2, '0', STR_PAD_LEFT);
+        }
+
+        // Otherwise (no pending feeder students), fill the lowest available roll gap
+        $candidate = 1;
+        while (isset($usedInts[$candidate])) {
+            $candidate++;
+        }
+
+        return str_pad((string) $candidate, 2, '0', STR_PAD_LEFT);
     }
 
     public function store(Request $request): JsonResponse
@@ -281,7 +379,8 @@ class StudentController extends Controller
             'candidates.*.unpaidDues' => ['nullable', 'numeric'],
         ]);
 
-        $processed = DB::transaction(function () use ($schoolId, $validated): int {
+        $affectedTargets = [];
+        $processed = DB::transaction(function () use ($schoolId, $validated, &$affectedTargets): int {
             $count = 0;
             $statusMap = [
                 'promote' => 'promoted',
@@ -313,22 +412,423 @@ class StudentController extends Controller
                         'status' => $statusMap[$candidate['action']],
                     ]);
                 } else {
+                    $targetClassId = (int) ($candidate['targetClassId'] ?? $student->class_id);
+                    $targetSectionId = (int) ($candidate['targetSectionId'] ?? $student->section_id);
+                    $targetRoll = $candidate['targetRoll'] ?? $student->roll_number;
+
                     $student->update([
                         'session_year' => $validated['targetSessionYear'],
-                        'class_id' => $candidate['targetClassId'] ?? $student->class_id,
-                        'section_id' => $candidate['targetSectionId'] ?? $student->section_id,
-                        'roll_number' => $candidate['targetRoll'] ?? $student->roll_number,
+                        'class_id' => $targetClassId,
+                        'section_id' => $targetSectionId,
+                        'roll_number' => $targetRoll,
                         'previous_session_due' => $candidate['unpaidDues'] ?? $student->previous_session_due,
                         'admission_type' => 'regular_promoted',
                     ]);
+
+                    $key = "{$targetClassId}_{$targetSectionId}";
+                    $affectedTargets[$key] = ['classId' => $targetClassId, 'sectionId' => $targetSectionId];
                 }
 
                 $count++;
+            }
+
+            // Ensure no new_admission student collides with promoted rolls in target sections
+            foreach ($affectedTargets as $target) {
+                $this->resequenceSectionRolls(
+                    $schoolId,
+                    $target['classId'],
+                    $target['sectionId'],
+                    $validated['targetSessionYear'],
+                    false
+                );
             }
 
             return $count;
         });
 
         return $this->success(['promotedCount' => $processed], 'Students promoted successfully');
+    }
+
+    /**
+     * Return a single student's past-session unpaid dues and suggested next grade/section/roll.
+     */
+    public function promotionSummary(Request $request, Student $student): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        abort_if($student->school_id !== $schoolId, 404);
+
+        $student->load(['academicClass', 'section']);
+        $targetSessionYear = (string) $request->query('targetSessionYear', (string) ((int) date('Y') + 1));
+
+        // 1. Calculate unpaid dues for student's current session
+        $stuYear = (string) ($student->session_year ?? date('Y'));
+        $stuInvoices = FeeInvoice::where('school_id', $schoolId)
+            ->where('student_id', $student->id)
+            ->where('academic_year', $stuYear)
+            ->get();
+
+        $partialDue = (float) $stuInvoices
+            ->whereIn('status', ['unpaid', 'partial', 'overdue'])
+            ->sum('due_amount');
+
+        $unpaidDue = 0.0;
+        $breakdown = [];
+        if ($partialDue > 0) {
+            $breakdown[] = [
+                'label' => "Partial Invoice Balance ({$stuYear})",
+                'amount' => $partialDue,
+            ];
+        }
+
+        $currentYearInt = (int) date('Y');
+        $currentMonthInt = (int) date('n');
+        $stuYearInt = is_numeric($stuYear) ? (int) $stuYear : $currentYearInt;
+
+        if ($stuYearInt <= $currentYearInt) {
+            $maxMonth = ($stuYearInt === $currentYearInt) ? $currentMonthInt : 12;
+            $monthNames = [
+                1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April',
+                5 => 'May', 6 => 'June', 7 => 'July', 8 => 'August',
+                9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December',
+            ];
+            $paidText = strtolower(
+                $stuInvoices->map(function ($inv): string {
+                    $itemTitles = collect($inv->fee_items ?? [])->pluck('title')->implode(' ');
+                    return trim((string) ($inv->billing_month ?? '') . ' ' . $itemTitles);
+                })->implode(' | ')
+            );
+            $className = strtolower(trim($student->academicClass?->name ?? ''));
+
+            $structures = FeeStructure::where('school_id', $schoolId)
+                ->where('is_active', true)
+                ->where('academic_year', $stuYear)
+                ->get();
+
+            foreach ($structures as $fs) {
+                $applicable = array_map(fn ($v) => strtolower(trim((string) $v)), $fs->class_applicability ?? []);
+                if (! in_array('all', $applicable, true) && ! in_array($className, $applicable, true)) {
+                    continue;
+                }
+                $freq = strtolower((string) ($fs->frequency ?? 'monthly'));
+                $catName = strtolower(trim((string) ($fs->category ?? '')));
+                $feeName = strtolower(trim((string) ($fs->name ?? '')));
+                $amount = (float) $fs->amount;
+
+                if ($freq === 'monthly') {
+                    $unpaidMonths = [];
+                    for ($m = 1; $m <= $maxMonth; $m++) {
+                        $mLower = strtolower($monthNames[$m]);
+                        $isPaid = str_contains($paidText, "{$mLower} {$stuYear}")
+                            || str_contains($paidText, $mLower);
+                        if (! $isPaid) {
+                            $unpaidDue += $amount;
+                            $unpaidMonths[] = $monthNames[$m];
+                        }
+                    }
+                    if (count($unpaidMonths) > 0) {
+                        $breakdown[] = [
+                            'label' => ($fs->name ?? 'Tuition Fee') . ' (' . count($unpaidMonths) . ' mo)',
+                            'amount' => $amount * count($unpaidMonths),
+                        ];
+                    }
+                } elseif (
+                    ($feeName !== '' && ! str_contains($paidText, $feeName)) ||
+                    ($feeName === '' && $catName !== '' && ! is_numeric($catName) && ! str_contains($paidText, $catName))
+                ) {
+                    $unpaidDue += $amount;
+                    $breakdown[] = [
+                        'label' => (string) ($fs->name ?? $fs->category),
+                        'amount' => $amount,
+                    ];
+                }
+            }
+        }
+
+        $totalPastDue = $partialDue + $unpaidDue + (float) ($student->previous_session_due ?? 0);
+        if ((float) ($student->previous_session_due ?? 0) > 0) {
+            $breakdown[] = [
+                'label' => 'Carried Forward Arrears',
+                'amount' => (float) $student->previous_session_due,
+            ];
+        }
+
+        // 2. Suggest next class & section
+        $currentOrder = (int) ($student->academicClass?->numeric_order ?? 0);
+        $nextClass = AcademicClass::where('school_id', $schoolId)
+            ->where('is_active', true)
+            ->where('numeric_order', '>', $currentOrder)
+            ->orderBy('numeric_order')
+            ->first();
+
+        $nextSection = null;
+        if ($nextClass) {
+            $nextSection = ClassSection::where('school_id', $schoolId)
+                ->where('class_id', $nextClass->id)
+                ->where('is_active', true)
+                ->when($student->section?->name, fn ($q) => $q->orderByRaw('CASE WHEN name = ? THEN 0 ELSE 1 END', [$student->section->name]))
+                ->orderBy('name')
+                ->first();
+        }
+
+        // 3. Suggest roll from latest exam merit rank in student's current session, or current roll
+        $suggestedRoll = $student->roll_number;
+        $sessionExams = Exam::where('school_id', $schoolId)
+            ->where('session', $stuYear)
+            ->orderByDesc('id')
+            ->get();
+        $preferredExam = $sessionExams->first(function (Exam $ex): bool {
+            $term = strtolower((string) $ex->term);
+            return str_contains($term, 'annual') || str_contains($term, 'final');
+        }) ?? $sessionExams->first();
+
+        $examResult = $preferredExam
+            ? ExamResult::where('school_id', $schoolId)
+                ->where('exam_id', $preferredExam->id)
+                ->where('student_id', $student->id)
+                ->first()
+            : ExamResult::where('school_id', $schoolId)
+                ->where('student_id', $student->id)
+                ->latest('id')
+                ->first();
+
+        if ($examResult && $examResult->merit_rank) {
+            $suggestedRoll = str_pad((string) $examResult->merit_rank, 2, '0', STR_PAD_LEFT);
+        }
+
+        // 4. Suggest session/admission fee for target class & target session
+        $sessionFee = 0.0;
+        if ($nextClass) {
+            $nextClassName = strtolower(trim($nextClass->name));
+            $targetStructures = FeeStructure::where('school_id', $schoolId)
+                ->where('is_active', true)
+                ->where('academic_year', $targetSessionYear)
+                ->get();
+
+            foreach ($targetStructures as $ts) {
+                $applicable = array_map(fn ($v) => strtolower(trim((string) $v)), $ts->class_applicability ?? []);
+                if (! in_array('all', $applicable, true) && ! in_array($nextClassName, $applicable, true)) {
+                    continue;
+                }
+                $label = strtolower((string) ($ts->category ?? '') . ' ' . ($ts->name ?? ''));
+                if (str_contains($label, 'session') || str_contains($label, 'admission')) {
+                    $sessionFee += (float) $ts->amount;
+                }
+            }
+            if ($sessionFee <= 0 && (float) ($nextClass->admission_fee_default ?? 0) > 0) {
+                $sessionFee = (float) $nextClass->admission_fee_default;
+            }
+        }
+
+        return $this->success([
+            'studentId' => (string) $student->id,
+            'totalPastDue' => $totalPastDue,
+            'unpaidBreakdown' => $breakdown,
+            'suggestedClassId' => $nextClass ? (string) $nextClass->id : null,
+            'suggestedSectionId' => $nextSection ? (string) $nextSection->id : null,
+            'suggestedRoll' => $suggestedRoll,
+            'suggestedSessionFee' => $sessionFee,
+        ], 'Student promotion summary retrieved');
+    }
+
+    /**
+     * Return promotion candidates sorted by latest annual/final exam merit position.
+     */
+    public function promotionCandidates(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $validated = $request->validate([
+            'sourceSessionYear' => ['required', 'string', 'max:20'],
+            'classId' => ['required', 'integer', 'exists:academic_classes,id'],
+            'sectionId' => ['nullable', 'integer', 'exists:class_sections,id'],
+        ]);
+
+        $students = Student::with(['academicClass', 'section'])
+            ->where('school_id', $schoolId)
+            ->where('session_year', $validated['sourceSessionYear'])
+            ->where('class_id', $validated['classId'])
+            ->where('status', 'active')
+            ->when(! empty($validated['sectionId']), fn ($q) => $q->where('section_id', $validated['sectionId']))
+            ->get();
+
+        // Find latest exam in that session targeting this class
+        $exams = Exam::where('school_id', $schoolId)
+            ->where('session', $validated['sourceSessionYear'])
+            ->orderByDesc('id')
+            ->get();
+
+        $selectedExam = $exams->first(function (Exam $ex) use ($validated): bool {
+            $ids = array_map('strval', $ex->target_class_ids ?? []);
+            if (! in_array((string) $validated['classId'], $ids, true)) {
+                return false;
+            }
+            $term = strtolower((string) $ex->term);
+            return str_contains($term, 'annual') || str_contains($term, 'final');
+        }) ?? $exams->first(function (Exam $ex) use ($validated): bool {
+            $ids = array_map('strval', $ex->target_class_ids ?? []);
+            return in_array((string) $validated['classId'], $ids, true);
+        });
+
+        $resultsByStudent = $selectedExam
+            ? ExamResult::where('exam_id', $selectedExam->id)
+                ->whereIn('student_id', $students->pluck('id'))
+                ->get()
+                ->keyBy('student_id')
+            : collect();
+
+        $sorted = $students->sort(function (Student $a, Student $b) use ($resultsByStudent): int {
+            $ra = $resultsByStudent->get($a->id);
+            $rb = $resultsByStudent->get($b->id);
+
+            $ma = $ra?->merit_rank ?? PHP_INT_MAX;
+            $mb = $rb?->merit_rank ?? PHP_INT_MAX;
+            if ($ma !== $mb) {
+                return $ma <=> $mb;
+            }
+
+            $ga = (float) ($ra?->gpa ?? -1);
+            $gb = (float) ($rb?->gpa ?? -1);
+            if ($ga !== $gb) {
+                return $gb <=> $ga;
+            }
+
+            $ta = (float) ($ra?->total_marks ?? -1);
+            $tb = (float) ($rb?->total_marks ?? -1);
+            if ($ta !== $tb) {
+                return $tb <=> $ta;
+            }
+
+            return strnatcmp((string) $a->roll_number, (string) $b->roll_number);
+        })->values();
+
+        $candidates = $sorted->map(function (Student $s, int $idx) use ($resultsByStudent): array {
+            $res = $resultsByStudent->get($s->id);
+            return [
+                'studentId' => (string) $s->id,
+                'admissionNumber' => $s->admission_number,
+                'name' => trim("{$s->first_name} {$s->last_name}"),
+                'nameBn' => $s->full_name_bn,
+                'currentRoll' => $s->roll_number,
+                'classId' => (string) $s->class_id,
+                'className' => $s->academicClass?->name ?? '',
+                'sectionId' => (string) $s->section_id,
+                'sectionName' => $s->section?->name ?? '',
+                'meritPosition' => $res?->merit_rank,
+                'gpa' => $res?->gpa !== null ? (float) $res->gpa : null,
+                'totalMarks' => $res?->total_marks !== null ? (float) $res->total_marks : null,
+                'grade' => $res?->grade,
+                'resultStatus' => ($res && $res->is_passed !== null) ? ($res->is_passed ? 'passed' : 'failed') : 'pending',
+                'suggestedRoll' => str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT),
+            ];
+        })->all();
+
+        return $this->success([
+            'examTitle' => $selectedExam?->title,
+            'candidates' => $candidates,
+        ], 'Promotion candidates retrieved');
+    }
+
+    /**
+     * Re-sequence / fill empty roll gaps in a target class/section/session using new_admission students.
+     */
+    public function resequenceRolls(Request $request): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        $validated = $request->validate([
+            'sessionYear' => ['required', 'string', 'max:20'],
+            'classId' => ['required', 'integer', 'exists:academic_classes,id'],
+            'sectionId' => ['nullable', 'integer', 'exists:class_sections,id'],
+        ]);
+
+        $sectionIds = ! empty($validated['sectionId'])
+            ? [(int) $validated['sectionId']]
+            : ClassSection::where('school_id', $schoolId)
+                ->where('class_id', $validated['classId'])
+                ->pluck('id')
+                ->all();
+
+        $updatedCount = DB::transaction(function () use ($schoolId, $validated, $sectionIds): int {
+            $count = 0;
+            foreach ($sectionIds as $secId) {
+                $count += $this->resequenceSectionRolls(
+                    $schoolId,
+                    (int) $validated['classId'],
+                    (int) $secId,
+                    $validated['sessionYear'],
+                    true
+                );
+            }
+            return $count;
+        });
+
+        return $this->success(['updatedCount' => $updatedCount], 'Class rolls re-sequenced successfully');
+    }
+
+    private function resequenceSectionRolls(
+        int $schoolId,
+        int $classId,
+        int $sectionId,
+        string $sessionYear,
+        bool $fillGaps
+    ): int {
+        $students = Student::where('school_id', $schoolId)
+            ->where('class_id', $classId)
+            ->where('section_id', $sectionId)
+            ->where('session_year', $sessionYear)
+            ->where('status', 'active')
+            ->orderBy('id')
+            ->get();
+
+        $promoted = $students->where('admission_type', 'regular_promoted');
+        $newAdmissions = $students->where('admission_type', 'new_admission');
+
+        $occupied = [];
+        $maxPromotedRoll = 0;
+        foreach ($promoted as $stu) {
+            if (is_numeric($stu->roll_number)) {
+                $val = (int) $stu->roll_number;
+                if ($val > 0) {
+                    $occupied[$val] = true;
+                    $maxPromotedRoll = max($maxPromotedRoll, $val);
+                }
+            }
+        }
+
+        $updated = 0;
+        if ($fillGaps) {
+            // Fill any empty slots (1, 2, 3...) not occupied by promoted students
+            $cursor = 1;
+            foreach ($newAdmissions as $stu) {
+                while (isset($occupied[$cursor])) {
+                    $cursor++;
+                }
+                $newRoll = str_pad((string) $cursor, 2, '0', STR_PAD_LEFT);
+                $occupied[$cursor] = true;
+                if ($stu->roll_number !== $newRoll) {
+                    $stu->update(['roll_number' => $newRoll]);
+                    $updated++;
+                }
+                $cursor++;
+            }
+        } else {
+            // Only shift new_admission students whose current roll collides with a promoted roll
+            $nextAfter = max($maxPromotedRoll, 0) + 1;
+            foreach ($newAdmissions as $stu) {
+                $cur = is_numeric($stu->roll_number) ? (int) $stu->roll_number : 0;
+                if ($cur > 0 && isset($occupied[$cur])) {
+                    while (isset($occupied[$nextAfter])) {
+                        $nextAfter++;
+                    }
+                    $newRoll = str_pad((string) $nextAfter, 2, '0', STR_PAD_LEFT);
+                    $occupied[$nextAfter] = true;
+                    $stu->update(['roll_number' => $newRoll]);
+                    $updated++;
+                    $nextAfter++;
+                } elseif ($cur > 0) {
+                    $occupied[$cur] = true;
+                }
+            }
+        }
+
+        return $updated;
     }
 }

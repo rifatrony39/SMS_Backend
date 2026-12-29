@@ -38,6 +38,7 @@ class AcademicClassController extends Controller
             'groups' => ['nullable', 'array'],
             'groups.*' => ['string', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['nullable', 'numeric', 'min:0'],
+            'admissionFeeDefault' => ['required', 'numeric', 'min:0'],
             'description' => ['nullable', 'string'],
             'isActive' => ['nullable', 'boolean'],
         ]);
@@ -55,6 +56,7 @@ class AcademicClassController extends Controller
             'group' => $groups[0] ?? null,
             'groups' => $groups,
             'tuition_fee_default' => $validated['tuitionFeeDefault'] ?? null,
+            'admission_fee_default' => $validated['admissionFeeDefault'],
             'description' => $validated['description'] ?? null,
             'is_active' => $validated['isActive'] ?? true,
         ]);
@@ -82,6 +84,7 @@ class AcademicClassController extends Controller
             'groups' => ['sometimes', 'nullable', 'array'],
             'groups.*' => ['string', 'in:General,Science,Business Studies,Humanities'],
             'tuitionFeeDefault' => ['sometimes', 'nullable', 'numeric', 'min:0'],
+            'admissionFeeDefault' => ['sometimes', 'numeric', 'min:0'],
             'description' => ['sometimes', 'nullable', 'string'],
             'isActive' => ['sometimes', 'boolean'],
         ]);
@@ -101,6 +104,7 @@ class AcademicClassController extends Controller
             'group' => $groups[0] ?? null,
             'groups' => $groups,
             'tuition_fee_default' => array_key_exists('tuitionFeeDefault', $validated) ? $validated['tuitionFeeDefault'] : $academicClass->tuition_fee_default,
+            'admission_fee_default' => array_key_exists('admissionFeeDefault', $validated) ? $validated['admissionFeeDefault'] : $academicClass->admission_fee_default,
             'description' => array_key_exists('description', $validated) ? $validated['description'] : $academicClass->description,
             'is_active' => $validated['isActive'] ?? $academicClass->is_active,
         ]);

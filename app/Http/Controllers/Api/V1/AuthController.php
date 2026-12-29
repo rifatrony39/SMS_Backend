@@ -27,8 +27,12 @@ class AuthController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
-            return $this->error('Invalid credentials.', 401, null, 'INVALID_CREDENTIALS');
+        if (! $user) {
+            return $this->error('Email not found. No account exists with this email.', 401, null, 'EMAIL_NOT_FOUND');
+        }
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            return $this->error('Password does not match. Please check your password.', 401, null, 'INVALID_PASSWORD');
         }
 
         if (! $user->is_active) {

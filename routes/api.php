@@ -73,7 +73,10 @@ Route::prefix('v1')->group(function (): void {
             });
 
             // Students & Seat Plan
+            Route::get('/students/promotion-candidates', [StudentController::class, 'promotionCandidates']);
+            Route::get('/students/{student}/promotion-summary', [StudentController::class, 'promotionSummary']);
             Route::post('/students/promote', [StudentController::class, 'promote']);
+            Route::post('/students/resequence-rolls', [StudentController::class, 'resequenceRolls']);
             Route::patch('/students/{student}/status', [StudentController::class, 'updateStatus']);
             Route::apiResource('/students', StudentController::class);
             Route::get('/seat-plan', [SeatPlanController::class, 'index']);

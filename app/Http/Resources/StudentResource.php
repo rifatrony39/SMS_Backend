@@ -52,6 +52,9 @@ class StudentResource extends JsonResource
             'permanentAddress' => $this->permanent_address,
             'medicalNotes' => $this->medical_notes,
             'emergencyContactPhone' => $this->emergency_contact_phone,
+            'examTotalMarks' => $this->resource->getAttribute('exam_total_marks'),
+            'examMeritRank' => $this->resource->getAttribute('exam_merit_rank'),
+            'suggestedNewRoll' => $this->resource->getAttribute('suggested_new_roll'),
             'status' => $this->status,
             'createdAt' => $this->created_at?->toISOString(),
         ];

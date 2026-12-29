@@ -20,6 +20,7 @@ class AcademicClass extends Model
         'group',
         'groups',
         'tuition_fee_default',
+        'admission_fee_default',
         'description',
         'is_active',
     ];
@@ -30,6 +31,7 @@ class AcademicClass extends Model
             'numeric_order' => 'integer',
             'groups' => 'array',
             'tuition_fee_default' => 'float',
+            'admission_fee_default' => 'float',
             'is_active' => 'boolean',
         ];
     }

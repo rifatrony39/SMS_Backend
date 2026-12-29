@@ -105,7 +105,10 @@ class DashboardController extends Controller
             }
             $maxMonth = ($stuYearInt === $currentYearInt) ? $currentMonthInt : 12;
             $stuInvoices = $invoicesByStudent->get($stu->id, collect());
-            $paidText = strtolower($stuInvoices->map(fn ($inv) => trim(($inv->fee_month ?? '').' '.($inv->remarks ?? '')))->implode(' | '));
+            $paidText = strtolower($stuInvoices->map(function ($inv): string {
+                $itemTitles = collect($inv->fee_items ?? [])->pluck('title')->implode(' ');
+                return trim((string) ($inv->billing_month ?? '') . ' ' . $itemTitles);
+            })->implode(' | '));
             $className = strtolower(trim($stu->academicClass?->name ?? ''));
 
             foreach ($structures as $fs) {
@@ -117,7 +120,8 @@ class DashboardController extends Controller
                     continue;
                 }
                 $freq = strtolower((string) ($fs->frequency ?? 'monthly'));
-                $catName = strtolower(trim((string) ($fs->category ?? $fs->name ?? '')));
+                $catName = strtolower(trim((string) ($fs->category ?? '')));
+                $feeName = strtolower(trim((string) ($fs->name ?? '')));
                 $amount = (float) $fs->amount;
 
                 if ($freq === 'monthly') {
@@ -129,7 +133,10 @@ class DashboardController extends Controller
                             $unpaidDue += $amount;
                         }
                     }
-                } elseif (! str_contains($paidText, $catName)) {
+                } elseif (
+                    ($feeName !== '' && ! str_contains($paidText, $feeName)) ||
+                    ($feeName === '' && $catName !== '' && ! is_numeric($catName) && ! str_contains($paidText, $catName))
+                ) {
                     $unpaidDue += $amount;
                 }
             }
