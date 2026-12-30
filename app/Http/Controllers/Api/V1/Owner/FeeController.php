@@ -225,14 +225,20 @@ class FeeController extends Controller
             $sessionModel = $sessionsByName->get($stuYear);
             $sessionStarted = true;
             $elapsedMonths = $currentMonthInt;
+            $admittedMonth = ($stu->admission_type === 'new_admission')
+                ? ($stu->admission_date ?? $stu->created_at)?->copy()->startOfMonth()
+                : null;
 
             if ($sessionModel && $sessionModel->start_date) {
                 $startMonth = $sessionModel->start_date->copy()->startOfMonth();
+                if ($admittedMonth && $admittedMonth->gt($startMonth)) {
+                    $startMonth = $admittedMonth;
+                }
                 $endMonth = $sessionModel->end_date
                     ? $sessionModel->end_date->copy()->startOfMonth()
-                    : $startMonth->copy()->addMonths(11);
+                    : $sessionModel->start_date->copy()->startOfMonth()->addMonths(11);
 
-                if ($nowMonth->lt($startMonth)) {
+                if ($nowMonth->lt($startMonth) || $startMonth->gt($endMonth)) {
                     $sessionStarted = false;
                     $elapsedMonths = 0;
                 } elseif ($nowMonth->gt($endMonth)) {
@@ -242,13 +248,14 @@ class FeeController extends Controller
                 }
             } elseif (preg_match('/\d{4}/', $stuYear, $m)) {
                 $yr = (int) $m[0];
-                if ($yr > $currentYearInt) {
+                $startM = $stu->billingStartMonthForYear($yr);
+                if ($yr > $currentYearInt || $startM > 12) {
                     $sessionStarted = false;
                     $elapsedMonths = 0;
                 } elseif ($yr < $currentYearInt) {
-                    $elapsedMonths = 12;
+                    $elapsedMonths = max(0, 12 - $startM + 1);
                 } else {
-                    $elapsedMonths = $currentMonthInt;
+                    $elapsedMonths = max(0, $currentMonthInt - $startM + 1);
                 }
             }
 

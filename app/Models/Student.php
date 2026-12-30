@@ -32,6 +32,7 @@ class Student extends Model
         'previous_school',
         'previous_session_due',
         'admission_type',
+        'admission_date',
         'parents',
         'guardian_name',
         'guardian_phone',
@@ -46,6 +47,7 @@ class Student extends Model
     {
         return [
             'date_of_birth' => 'date:Y-m-d',
+            'admission_date' => 'date:Y-m-d',
             'previous_session_due' => 'float',
             'parents' => 'array',
             'present_address' => 'array',
@@ -76,5 +78,29 @@ class Student extends Model
     public function academicHistory(): HasMany
     {
         return $this->hasMany(StudentAcademicRecord::class, 'student_id');
+    }
+
+    /**
+     * Effective billing start month (1-12, or 13 if admitted after the session year).
+     * Newly admitted students only owe monthly fees starting from their admission month.
+     */
+    public function billingStartMonthForYear(int $sessionYearInt): int
+    {
+        if ($this->admission_type !== 'new_admission') {
+            return 1;
+        }
+        $admittedAt = $this->admission_date ?? $this->created_at;
+        if (! $admittedAt) {
+            return 1;
+        }
+        $admittedYear = (int) $admittedAt->format('Y');
+        if ($admittedYear > $sessionYearInt) {
+            return 13;
+        }
+        if ($admittedYear === $sessionYearInt) {
+            return (int) $admittedAt->format('n');
+        }
+
+        return 1;
     }
 }

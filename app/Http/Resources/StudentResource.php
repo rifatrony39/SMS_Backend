@@ -45,6 +45,7 @@ class StudentResource extends JsonResource
                 'promotedAt' => $r->promoted_at?->toISOString(),
             ])->all()),
             'admissionType' => $this->admission_type,
+            'admissionDate' => ($this->admission_date ?? $this->created_at)?->format('Y-m-d'),
             'parents' => $this->parents,
             'guardianName' => $this->guardian_name,
             'guardianPhone' => $this->guardian_phone,

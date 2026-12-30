@@ -212,6 +212,7 @@ class StudentController extends Controller
             'previousSchool' => ['nullable', 'string', 'max:255'],
             'previousSessionDue' => ['nullable', 'numeric', 'min:0'],
             'admissionType' => ['nullable', 'in:regular_promoted,new_admission'],
+            'admissionDate' => ['nullable', 'date'],
             'parents' => ['nullable', 'array'],
             'guardianName' => ['required', 'string', 'max:255'],
             'guardianPhone' => ['required', 'string', 'max:30'],
@@ -248,6 +249,7 @@ class StudentController extends Controller
             'previous_school' => $validated['previousSchool'] ?? null,
             'previous_session_due' => $validated['previousSessionDue'] ?? 0,
             'admission_type' => $validated['admissionType'] ?? 'new_admission',
+            'admission_date' => $validated['admissionDate'] ?? now()->toDateString(),
             'parents' => $validated['parents'] ?? null,
             'guardian_name' => $validated['guardianName'],
             'guardian_phone' => $validated['guardianPhone'],
@@ -294,6 +296,7 @@ class StudentController extends Controller
             'previousSchool' => ['sometimes', 'nullable', 'string', 'max:255'],
             'previousSessionDue' => ['sometimes', 'nullable', 'numeric', 'min:0'],
             'admissionType' => ['sometimes', 'nullable', 'in:regular_promoted,new_admission'],
+            'admissionDate' => ['sometimes', 'nullable', 'date'],
             'guardianName' => ['sometimes', 'string', 'max:255'],
             'guardianPhone' => ['sometimes', 'string', 'max:30'],
             'status' => ['sometimes', 'in:active,inactive,graduated,transferred'],
@@ -323,6 +326,7 @@ class StudentController extends Controller
             'previous_school' => array_key_exists('previousSchool', $validated) ? $validated['previousSchool'] : $student->previous_school,
             'previous_session_due' => $validated['previousSessionDue'] ?? $student->previous_session_due,
             'admission_type' => $validated['admissionType'] ?? $student->admission_type,
+            'admission_date' => array_key_exists('admissionDate', $validated) ? $validated['admissionDate'] : $student->admission_date,
             'guardian_name' => $validated['guardianName'] ?? $student->guardian_name,
             'guardian_phone' => $validated['guardianPhone'] ?? $student->guardian_phone,
             'status' => $validated['status'] ?? $student->status,
@@ -516,7 +520,8 @@ class StudentController extends Controller
 
                 if ($freq === 'monthly') {
                     $unpaidMonths = [];
-                    for ($m = 1; $m <= $maxMonth; $m++) {
+                    $startM = $student->billingStartMonthForYear($stuYearInt);
+                    for ($m = $startM; $m <= $maxMonth; $m++) {
                         $mLower = strtolower($monthNames[$m]);
                         $isPaid = str_contains($paidText, "{$mLower} {$stuYear}")
                             || str_contains($paidText, $mLower);

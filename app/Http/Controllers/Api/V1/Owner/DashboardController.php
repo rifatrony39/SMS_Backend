@@ -125,7 +125,8 @@ class DashboardController extends Controller
                 $amount = (float) $fs->amount;
 
                 if ($freq === 'monthly') {
-                    for ($m = 1; $m <= $maxMonth; $m++) {
+                    $startM = $stu->billingStartMonthForYear($stuYearInt);
+                    for ($m = $startM; $m <= $maxMonth; $m++) {
                         $mLower = strtolower($monthNames[$m]);
                         $isPaid = str_contains($paidText, "{$mLower} {$stuYear}")
                             || str_contains($paidText, $mLower);
