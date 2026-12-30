@@ -51,7 +51,7 @@ trait AuthorizesTeaching
     /**
      * @return array<int, int>
      */
-    private function teacherIds(Request $request, int $schoolId): array
+    protected function teacherIds(Request $request, int $schoolId): array
     {
         $user = $request->user();
 

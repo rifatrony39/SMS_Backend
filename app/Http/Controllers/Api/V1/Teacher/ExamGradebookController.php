@@ -10,6 +10,7 @@ use App\Models\ExamAssessmentMark;
 use App\Models\ExamMarkSubmission;
 use App\Models\Student;
 use App\Models\Subject;
+use App\Models\SubjectTeacherAllocation;
 use App\Services\ExamResultService;
 use App\Traits\ApiResponse;
 use App\Traits\AuthorizesTeaching;
@@ -160,6 +161,66 @@ class ExamGradebookController extends Controller
         );
 
         return $this->success(null, 'Marks submitted for review');
+    }
+
+    /**
+     * List the logged-in teacher's assigned class/section/subject mark submission status for an exam.
+     */
+    public function mySubmissions(Request $request, Exam $exam): JsonResponse
+    {
+        $schoolId = $this->schoolId($request);
+        abort_if($exam->school_id !== $schoolId, 404);
+
+        $teacherIds = $this->teacherIds($request, $schoolId);
+        $isManager = $this->isExamManager($request);
+
+        if (! $isManager && $teacherIds === []) {
+            return $this->success([], 'No teacher allocations found');
+        }
+
+        $allocations = SubjectTeacherAllocation::with(['academicClass', 'section', 'subject'])
+            ->where('school_id', $schoolId)
+            ->when(! $isManager, fn ($q) => $q->whereIn('teacher_id', $teacherIds))
+            ->when($exam->academic_year, fn ($q) => $q->where('session_id', $exam->academic_year))
+            ->when(! empty($exam->target_class_ids), fn ($q) => $q->whereIn('class_id', $exam->target_class_ids))
+            ->get()
+            ->unique(fn (SubjectTeacherAllocation $a): string => "{$a->section_id}:{$a->subject_id}")
+            ->sortBy([
+                fn (SubjectTeacherAllocation $a): string => $a->academicClass?->name ?? '',
+                fn (SubjectTeacherAllocation $a): string => $a->section?->name ?? '',
+                fn (SubjectTeacherAllocation $a): string => $a->subject?->name ?? '',
+            ])
+            ->values();
+
+        $submissions = ExamMarkSubmission::where('exam_id', $exam->id)
+            ->get()
+            ->keyBy(fn (ExamMarkSubmission $s): string => "{$s->section_id}:{$s->subject_id}");
+
+        $items = $allocations->map(function (SubjectTeacherAllocation $alloc) use ($exam, $submissions): array {
+            $key = "{$alloc->section_id}:{$alloc->subject_id}";
+            $submission = $submissions->get($key);
+            $missing = ($alloc->section && $alloc->subject)
+                ? $this->results->gradebook($exam, $alloc->section, $alloc->subject)['missing']
+                : ['Missing section or subject'];
+
+            return [
+                'id' => $submission ? (string) $submission->id : null,
+                'classId' => (string) $alloc->class_id,
+                'className' => $alloc->academicClass?->name ?? '',
+                'sectionId' => (string) $alloc->section_id,
+                'sectionName' => $alloc->section?->name ?? '',
+                'subjectId' => (string) $alloc->subject_id,
+                'subjectName' => $alloc->subject?->name ?? '',
+                'marksComplete' => $missing === [],
+                'missingCount' => count($missing),
+                'status' => $submission?->status ?? 'pending',
+                'submittedAt' => $submission?->submitted_at?->toISOString(),
+                'reviewNote' => $submission?->review_note,
+                'isLocked' => $this->results->lockReason($exam, (int) $alloc->section_id, (int) $alloc->subject_id) !== null,
+            ];
+        })->all();
+
+        return $this->success($items, 'Teacher mark submissions retrieved');
     }
 
     /**

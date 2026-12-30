@@ -109,6 +109,7 @@ Route::prefix('v1')->group(function (): void {
                 Route::put('exams/{exam}/policy', [ExamResultController::class, 'updatePolicy'])
                     ->middleware('role:school_owner,super_admin');
                 Route::get('exams/{exam}/gradebook', [ExamGradebookController::class, 'show']);
+                Route::get('exams/{exam}/my-submissions', [ExamGradebookController::class, 'mySubmissions']);
                 Route::post('exams/{exam}/assessments', [ExamGradebookController::class, 'storeAssessment']);
                 Route::post('exams/{exam}/submissions', [ExamGradebookController::class, 'submit']);
                 Route::delete('assessments/{assessment}', [ExamGradebookController::class, 'destroyAssessment']);

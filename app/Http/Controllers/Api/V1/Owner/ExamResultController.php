@@ -162,6 +162,8 @@ class ExamResultController extends Controller
         ]);
         if ($validated['decision'] === 'returned') {
             $this->results->discardResults($submission->exam, $submission->section_id);
+        } elseif ($section = ClassSection::find($submission->section_id)) {
+            $this->results->process($submission->exam, $section);
         }
 
         return $this->success(
