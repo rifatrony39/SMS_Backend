@@ -40,12 +40,18 @@ class ExamResultService
      */
     public static function policyFor(Exam $exam): array
     {
-        return $exam->assessment_policy ?? [
+        $policy = $exam->assessment_policy ?? [
+            'calculationMode' => 'weighted_percentage',
             'components' => [['type' => 'main', 'weight' => 100, 'bestCount' => null, 'examId' => null]],
             'mainPassPercentage' => 33,
             'attendanceFrom' => null,
             'attendanceTo' => null,
         ];
+        if (! isset($policy['calculationMode'])) {
+            $policy['calculationMode'] = 'weighted_percentage';
+        }
+
+        return $policy;
     }
 
     /**
@@ -56,6 +62,7 @@ class ExamResultService
     public function gradebook(Exam $exam, ClassSection $section, Subject $subject): array
     {
         $policy = self::policyFor($exam);
+        $calculationMode = $policy['calculationMode'] ?? 'weighted_percentage';
         $components = $policy['components'];
         $students = $this->students($section, $exam->session);
         $tiers = $this->tiers($exam->school_id);
@@ -76,7 +83,7 @@ class ExamResultService
 
         $types = array_column($components, 'type');
         $attendance = in_array('attendance', $types, true) ? $this->attendance($policy, $students) : collect();
-        $previous = $this->previousTotals($components, $subject, $students);
+        $previousByExam = $this->previousTotalsByExam($components, $subject, $students);
 
         $missing = [];
         foreach ($components as $component) {
@@ -100,13 +107,15 @@ class ExamResultService
             $total = 0.0;
             $isComplete = true;
             $mainPercentage = 0.0;
+            $previousCount = 0;
 
             foreach ($components as $component) {
                 $type = $component['type'];
+                $prevExamId = $type === 'previous_exam' ? (string) ($component['examId'] ?? '') : '';
                 $percentage = match (true) {
                     $type === 'main' => $this->mainPercentage($main, $subject),
                     $type === 'attendance' => $attendance->get($student->id),
-                    $type === 'previous_exam' => $previous->get($student->id),
+                    $type === 'previous_exam' => $previousByExam->get($prevExamId)?->get($student->id),
                     default => $this->assessmentPercentage(
                         $assessments->where('type', $type),
                         $student->id,
@@ -124,10 +133,23 @@ class ExamResultService
                     $mainPercentage = (float) $percentage;
                 }
 
-                $contribution = (float) $percentage * $component['weight'] / 100;
+                if ($calculationMode === 'total_marks_sum') {
+                    if ($type === 'previous_exam') {
+                        // In total_marks_sum mode, add the previous exam's actual subject total marks directly
+                        $contribution = (float) $percentage;
+                        $previousCount++;
+                    } else {
+                        // Final exam's own components (main/CT/quiz/assignment/attendance = 100%)
+                        $contribution = ((float) $percentage * $component['weight'] / 100) * ($subject->total_marks / 100);
+                    }
+                } else {
+                    $contribution = (float) $percentage * $component['weight'] / 100;
+                }
+
                 $total += $contribution;
                 $breakdown[] = [
                     'type' => $type,
+                    'examId' => $type === 'previous_exam' ? $prevExamId : null,
                     'weight' => $component['weight'],
                     'percentage' => $percentage === null ? null : round($percentage, 2),
                     'contribution' => $percentage === null ? null : round($contribution, 2),
@@ -136,7 +158,10 @@ class ExamResultService
 
             $total = round($total, 2);
             $hasPassedMain = $mainPercentage >= $policy['mainPassPercentage'];
-            $tier = $hasPassedMain ? $this->tierForMark($tiers, $total) : null;
+            $tierMark = $calculationMode === 'total_marks_sum'
+                ? ($total / max(1, (1 + $previousCount) * max(1, $subject->total_marks))) * 100
+                : $total;
+            $tier = $hasPassedMain ? $this->tierForMark($tiers, $tierMark) : null;
 
             $rows[] = [
                 'studentId' => $student->id,
@@ -247,7 +272,12 @@ class ExamResultService
         }
 
         $tiers = $this->tiers($exam->school_id);
-        DB::transaction(function () use ($exam, $section, $byStudent, $tiers): void {
+        $policy = self::policyFor($exam);
+        $isSumMode = ($policy['calculationMode'] ?? 'weighted_percentage') === 'total_marks_sum';
+        $previousExamCount = collect($policy['components'])->where('type', 'previous_exam')->count();
+        $fullMarksMultiplier = $isSumMode ? (1 + $previousExamCount) : 1;
+
+        DB::transaction(function () use ($exam, $section, $byStudent, $tiers, $fullMarksMultiplier): void {
             ExamResult::where('exam_id', $exam->id)->where('section_id', $section->id)->delete();
             foreach ($byStudent as $studentId => $subjects) {
                 ExamResult::updateOrCreate(['exam_id' => $exam->id, 'student_id' => $studentId], [
@@ -255,7 +285,7 @@ class ExamResultService
                     'class_id' => $section->class_id,
                     'section_id' => $section->id,
                     'subjects' => $subjects,
-                    ...$this->summarize($subjects, $tiers),
+                    ...$this->summarize($subjects, $tiers, $fullMarksMultiplier),
                 ]);
             }
             $this->rankClass($exam->id, $section->class_id);
@@ -379,25 +409,41 @@ class ExamResultService
     }
 
     /**
+     * Map each linked previous_exam examId => (studentId => subject total).
+     *
      * @param  array<int, array<string, mixed>>  $components
      * @param  Collection<int, Student>  $students
-     * @return Collection<int, float>
+     * @return Collection<string, Collection<int, float>>
      */
-    private function previousTotals(array $components, Subject $subject, Collection $students): Collection
+    private function previousTotalsByExam(array $components, Subject $subject, Collection $students): Collection
     {
-        $examId = collect($components)->firstWhere('type', 'previous_exam')['examId'] ?? null;
-        if (! $examId) {
+        $examIds = collect($components)
+            ->where('type', 'previous_exam')
+            ->pluck('examId')
+            ->filter()
+            ->map(fn ($id) => (string) $id)
+            ->unique()
+            ->values();
+
+        if ($examIds->isEmpty()) {
             return collect();
         }
 
-        return ExamResult::where('exam_id', $examId)
+        $results = ExamResult::whereIn('exam_id', $examIds->all())
             ->whereIn('student_id', $students->pluck('id'))
             ->get()
-            ->mapWithKeys(fn (ExamResult $result): array => [
-                $result->student_id => collect($result->subjects)->firstWhere('subjectId', $subject->id)['total'] ?? null,
-            ])
-            ->filter(fn ($total): bool => $total !== null)
-            ->map(fn ($total): float => (float) $total);
+            ->groupBy(fn (ExamResult $r): string => (string) $r->exam_id);
+
+        return $examIds->mapWithKeys(function (string $examId) use ($results, $subject): array {
+            $byStudent = ($results->get($examId) ?? collect())
+                ->mapWithKeys(fn (ExamResult $result): array => [
+                    $result->student_id => collect($result->subjects)->firstWhere('subjectId', $subject->id)['total'] ?? null,
+                ])
+                ->filter(fn ($total): bool => $total !== null)
+                ->map(fn ($total): float => (float) $total);
+
+            return [$examId => $byStudent];
+        });
     }
 
     /**
@@ -408,7 +454,7 @@ class ExamResultService
      * @param  array<int, array<string, mixed>>  $tiers
      * @return array<string, mixed>
      */
-    private function summarize(array $subjects, array $tiers): array
+    private function summarize(array $subjects, array $tiers, int $fullMarksMultiplier = 1): array
     {
         $compulsory = array_filter($subjects, fn (array $s): bool => ! $s['isOptional']);
         $optional = array_filter($subjects, fn (array $s): bool => $s['isOptional']);
@@ -421,7 +467,7 @@ class ExamResultService
 
         return [
             'total_marks' => round(array_sum(array_column($subjects, 'total')), 2),
-            'full_marks' => count($subjects) * 100,
+            'full_marks' => count($subjects) * 100 * max(1, $fullMarksMultiplier),
             'gpa' => $gpa,
             'grade' => $isPassed ? ($tier['letterGrade'] ?? 'F') : 'F',
             'is_passed' => $isPassed,

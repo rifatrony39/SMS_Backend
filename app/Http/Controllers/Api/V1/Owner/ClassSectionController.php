@@ -56,8 +56,27 @@ class ClassSectionController extends Controller
         if ($request->filled('isActive')) {
             $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
         }
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $operator): void {
+                $q->where('name', $operator, "%{$search}%")
+                    ->orWhere('name_bn', $operator, "%{$search}%")
+                    ->orWhere('room_number', $operator, "%{$search}%")
+                    ->orWhereHas('academicClass', function ($cq) use ($search, $operator): void {
+                        $cq->where('name', $operator, "%{$search}%")
+                            ->orWhere('name_bn', $operator, "%{$search}%");
+                    });
+            });
+        }
 
-        $sections = $query->orderBy('class_id')->orderBy('name')->get();
+        $query->orderBy('class_id')->orderBy('name');
+
+        $isPaginated = $request->filled('page') || $request->filled('perPage');
+        $paginator = $isPaginated
+            ? $query->paginate(max(1, min(500, (int) $request->query('perPage', 20))))
+            : null;
+        $sections = $paginator ? $paginator->getCollection() : $query->get();
 
         $sectionIds = $sections->pluck('id');
         $studentCounts = $sectionIds->isNotEmpty()
@@ -78,6 +97,10 @@ class ClassSectionController extends Controller
                 $match?->teacher_id ? (string) $match->teacher_id : null
             );
             $section->setAttribute('resolved_students_count', (int) ($studentCounts[$section->id] ?? 0));
+        }
+
+        if ($paginator) {
+            return $this->paginated($paginator, ClassSectionResource::class, 'Sections retrieved');
         }
 
         return $this->success(ClassSectionResource::collection($sections)->resolve(), 'Sections retrieved');

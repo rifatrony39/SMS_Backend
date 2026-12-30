@@ -32,9 +32,10 @@ class ExamResultController extends Controller
         }
 
         $validated = $request->validate([
+            'calculationMode' => ['nullable', 'in:weighted_percentage,total_marks_sum'],
             'components' => ['required', 'array', 'min:1'],
-            'components.*.type' => ['required', 'distinct', Rule::in(ExamResultService::COMPONENT_TYPES)],
-            'components.*.weight' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'components.*.type' => ['required', Rule::in(ExamResultService::COMPONENT_TYPES)],
+            'components.*.weight' => ['required', 'numeric', 'min:0', 'max:100'],
             'components.*.bestCount' => ['nullable', 'integer', 'min:1', 'max:20'],
             'components.*.examId' => [
                 'nullable',
@@ -48,9 +49,30 @@ class ExamResultController extends Controller
             'attendanceTo' => ['nullable', 'date', 'after_or_equal:attendanceFrom'],
         ]);
 
+        $calculationMode = $validated['calculationMode'] ?? 'weighted_percentage';
         $components = collect($validated['components']);
-        if (abs($components->sum('weight') - 100) > 0.001) {
+
+        // Non-previous_exam types must be unique; previous_exam examIds must be unique
+        $nonPrevTypes = $components->where('type', '!=', 'previous_exam')->pluck('type');
+        if ($nonPrevTypes->count() !== $nonPrevTypes->unique()->count()) {
+            throw ValidationException::withMessages(['components' => 'Duplicate assessment component types are not allowed.']);
+        }
+        $prevExamIds = $components->where('type', 'previous_exam')->pluck('examId')->map(fn ($id) => (string) $id);
+        if ($prevExamIds->count() !== $prevExamIds->unique()->count()) {
+            throw ValidationException::withMessages(['components' => 'The same previous exam cannot be linked twice.']);
+        }
+
+        if ($calculationMode === 'weighted_percentage' && abs($components->sum('weight') - 100) > 0.001) {
             throw ValidationException::withMessages(['components' => 'Total weight must be exactly 100%.']);
+        }
+        if ($calculationMode === 'weighted_percentage' && $components->contains(fn (array $c): bool => (float) $c['weight'] <= 0)) {
+            throw ValidationException::withMessages(['components' => 'Component weights must be greater than 0 in percentage mode.']);
+        }
+        if ($calculationMode === 'total_marks_sum') {
+            $nonPrevSum = $components->where('type', '!=', 'previous_exam')->sum('weight');
+            if (abs($nonPrevSum - 100) > 0.001) {
+                throw ValidationException::withMessages(['components' => 'Final exam components (Main/CT/Quiz/Assignment/Attendance) must total 100%.']);
+            }
         }
         if (! $components->contains('type', 'main')) {
             throw ValidationException::withMessages(['components' => 'The main exam component is required.']);
@@ -61,6 +83,7 @@ class ExamResultController extends Controller
         }
 
         $exam->update(['assessment_policy' => [
+            'calculationMode' => $calculationMode,
             'components' => $components->map(fn (array $c): array => [
                 'type' => $c['type'],
                 'weight' => (float) $c['weight'],

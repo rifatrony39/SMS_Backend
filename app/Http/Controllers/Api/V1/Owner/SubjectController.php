@@ -30,7 +30,26 @@ class SubjectController extends Controller
             $query->where('is_active', filter_var($request->query('isActive'), FILTER_VALIDATE_BOOLEAN));
         }
 
-        $subjects = $query->orderBy('class_id')->orderBy('code')->get();
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $operator = $query->getConnection()->getDriverName() === 'pgsql' ? 'ilike' : 'like';
+            $query->where(function ($q) use ($search, $operator): void {
+                $q->where('name', $operator, "%{$search}%")
+                    ->orWhere('name_bn', $operator, "%{$search}%")
+                    ->orWhere('code', $operator, "%{$search}%");
+            });
+        }
+
+        $query->orderBy('class_id')->orderBy('code');
+
+        if ($request->filled('page') || $request->filled('perPage')) {
+            $perPage = max(1, min(500, (int) $request->query('perPage', 20)));
+            $paginator = $query->paginate($perPage);
+
+            return $this->paginated($paginator, SubjectResource::class, 'Subjects retrieved');
+        }
+
+        $subjects = $query->get();
 
         return $this->success(SubjectResource::collection($subjects)->resolve(), 'Subjects retrieved');
     }
