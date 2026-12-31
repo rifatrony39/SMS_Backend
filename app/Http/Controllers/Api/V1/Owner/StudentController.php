@@ -16,6 +16,7 @@ use App\Traits\ApiResponse;
 use App\Traits\ResolvesSchool;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class StudentController extends Controller
@@ -221,6 +222,14 @@ class StudentController extends Controller
             'medicalNotes' => ['nullable', 'string'],
             'emergencyContactPhone' => ['nullable', 'string', 'max:30'],
             'status' => ['nullable', 'in:active,inactive,graduated,transferred'],
+            'initialPayment' => ['nullable', 'array'],
+            'initialPayment.includeAdmissionFee' => ['nullable', 'boolean'],
+            'initialPayment.admissionFeeAmount' => ['nullable', 'numeric', 'min:0'],
+            'initialPayment.includeCurrentMonthFee' => ['nullable', 'boolean'],
+            'initialPayment.currentMonthFeeAmount' => ['nullable', 'numeric', 'min:0'],
+            'initialPayment.waiverDiscount' => ['nullable', 'numeric', 'min:0'],
+            'initialPayment.paymentMethod' => ['nullable', 'in:cash_counter,bkash,nagad,bank_transfer,card'],
+            'initialPayment.bankTransactionId' => ['nullable', 'string', 'max:100'],
         ]);
 
         $sessionYear = $validated['sessionYear'] ?? date('Y');
@@ -228,41 +237,101 @@ class StudentController extends Controller
             ? $validated['rollNumber']
             : $this->generateNextRollNumber($schoolId, (int) $validated['classId'], (int) $validated['sectionId'], $sessionYear);
 
-        $student = Student::create([
-            'school_id' => $schoolId,
-            'branch_id' => $validated['branchId'] ?? null,
-            'admission_number' => $this->generateAdmissionNumber($schoolId),
-            'roll_number' => $rollNumber,
-            'first_name' => $validated['firstName'],
-            'last_name' => $validated['lastName'],
-            'full_name_bn' => $validated['fullNameBn'] ?? null,
-            'gender' => $validated['gender'],
-            'date_of_birth' => $validated['dateOfBirth'],
-            'religion' => $validated['religion'] ?? null,
-            'blood_group' => $validated['bloodGroup'] ?? null,
-            'birth_registration_number' => $validated['birthRegistrationNumber'] ?? null,
-            'photo_url' => $validated['photoUrl'] ?? null,
-            'session_year' => $sessionYear,
-            'class_id' => $validated['classId'],
-            'section_id' => $validated['sectionId'],
-            'group_stream' => $validated['groupStream'] ?? null,
-            'previous_school' => $validated['previousSchool'] ?? null,
-            'previous_session_due' => $validated['previousSessionDue'] ?? 0,
-            'admission_type' => $validated['admissionType'] ?? 'new_admission',
-            'admission_date' => $validated['admissionDate'] ?? now()->toDateString(),
-            'parents' => $validated['parents'] ?? null,
-            'guardian_name' => $validated['guardianName'],
-            'guardian_phone' => $validated['guardianPhone'],
-            'present_address' => $validated['presentAddress'] ?? null,
-            'permanent_address' => $validated['permanentAddress'] ?? null,
-            'medical_notes' => $validated['medicalNotes'] ?? null,
-            'emergency_contact_phone' => $validated['emergencyContactPhone'] ?? null,
-            'status' => $validated['status'] ?? 'active',
-        ]);
+        $admissionDateStr = $validated['admissionDate'] ?? now()->toDateString();
+
+        [$student, $initialInvoice] = DB::transaction(function () use ($request, $validated, $schoolId, $sessionYear, $rollNumber, $admissionDateStr) {
+            $student = Student::create([
+                'school_id' => $schoolId,
+                'branch_id' => $validated['branchId'] ?? null,
+                'admission_number' => $this->generateAdmissionNumber($schoolId),
+                'roll_number' => $rollNumber,
+                'first_name' => $validated['firstName'],
+                'last_name' => $validated['lastName'],
+                'full_name_bn' => $validated['fullNameBn'] ?? null,
+                'gender' => $validated['gender'],
+                'date_of_birth' => $validated['dateOfBirth'],
+                'religion' => $validated['religion'] ?? null,
+                'blood_group' => $validated['bloodGroup'] ?? null,
+                'birth_registration_number' => $validated['birthRegistrationNumber'] ?? null,
+                'photo_url' => $validated['photoUrl'] ?? null,
+                'session_year' => $sessionYear,
+                'class_id' => $validated['classId'],
+                'section_id' => $validated['sectionId'],
+                'group_stream' => $validated['groupStream'] ?? null,
+                'previous_school' => $validated['previousSchool'] ?? null,
+                'previous_session_due' => $validated['previousSessionDue'] ?? 0,
+                'admission_type' => $validated['admissionType'] ?? 'new_admission',
+                'admission_date' => $admissionDateStr,
+                'parents' => $validated['parents'] ?? null,
+                'guardian_name' => $validated['guardianName'],
+                'guardian_phone' => $validated['guardianPhone'],
+                'present_address' => $validated['presentAddress'] ?? null,
+                'permanent_address' => $validated['permanentAddress'] ?? null,
+                'medical_notes' => $validated['medicalNotes'] ?? null,
+                'emergency_contact_phone' => $validated['emergencyContactPhone'] ?? null,
+                'status' => $validated['status'] ?? 'active',
+            ]);
+
+            $invoice = null;
+            $initPay = $validated['initialPayment'] ?? null;
+            if (is_array($initPay)) {
+                $feeItems = [];
+                if (! empty($initPay['includeAdmissionFee']) && (float) ($initPay['admissionFeeAmount'] ?? 0) > 0) {
+                    $feeItems[] = [
+                        'title' => 'Admission Fee',
+                        'amount' => (float) $initPay['admissionFeeAmount'],
+                    ];
+                }
+                $admitCarbon = Carbon::parse($admissionDateStr);
+                $monthEn = $admitCarbon->format('F');
+                $includeMonth = ! empty($initPay['includeCurrentMonthFee']) && (float) ($initPay['currentMonthFeeAmount'] ?? 0) > 0;
+                if ($includeMonth) {
+                    $feeItems[] = [
+                        'title' => "{$monthEn} {$sessionYear} Tuition Fee",
+                        'amount' => (float) $initPay['currentMonthFeeAmount'],
+                    ];
+                }
+
+                if ($feeItems !== []) {
+                    $totalBill = collect($feeItems)->sum('amount');
+                    $waiver = min($totalBill, (float) ($initPay['waiverDiscount'] ?? 0));
+                    $netPayable = max(0, $totalBill - $waiver);
+
+                    $invoice = FeeInvoice::create([
+                        'school_id' => $schoolId,
+                        'branch_id' => $validated['branchId'] ?? null,
+                        'receipt_number' => 'RCP-' . strtoupper(uniqid()),
+                        'student_id' => $student->id,
+                        'academic_year' => $sessionYear,
+                        'billing_month' => $includeMonth ? "{$monthEn} {$sessionYear}" : "Admission {$sessionYear}",
+                        'fee_items' => $feeItems,
+                        'total_bill' => $totalBill,
+                        'waiver_discount' => $waiver,
+                        'discount_type' => $waiver > 0 ? 'waiver' : null,
+                        'late_fine' => 0,
+                        'net_payable' => $netPayable,
+                        'paid_amount' => $netPayable,
+                        'due_amount' => 0,
+                        'status' => 'paid',
+                        'payment_method' => $initPay['paymentMethod'] ?? 'cash_counter',
+                        'bank_transaction_id' => $initPay['bankTransactionId'] ?? null,
+                        'received_by' => $request->user()?->name,
+                        'paid_at' => now(),
+                    ]);
+                }
+            }
+
+            return [$student, $invoice];
+        });
 
         $student->load(['academicClass', 'section', 'academicHistory']);
+        $payload = (new StudentResource($student))->resolve();
+        if ($initialInvoice) {
+            $payload['initialInvoiceId'] = (string) $initialInvoice->id;
+            $payload['initialReceiptNumber'] = $initialInvoice->receipt_number;
+        }
 
-        return $this->success((new StudentResource($student))->resolve(), 'Student created', 201);
+        return $this->success($payload, 'Student created', 201);
     }
 
     public function show(Request $request, Student $student): JsonResponse

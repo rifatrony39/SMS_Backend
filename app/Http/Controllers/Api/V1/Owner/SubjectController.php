@@ -16,7 +16,15 @@ class SubjectController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $query = Subject::where('school_id', $this->schoolId($request));
+        $sessionId = $request->query('sessionId') ?? $request->query('sessionYear');
+
+        $query = Subject::where('school_id', $this->schoolId($request))
+            ->with(['allocations' => function ($q) use ($sessionId): void {
+                if ($sessionId !== null && $sessionId !== '' && $sessionId !== 'all') {
+                    $q->where('session_id', $sessionId);
+                }
+                $q->with(['section', 'teacher']);
+            }]);
 
         if ($request->filled('classId')) {
             $query->where('class_id', $request->query('classId'));
