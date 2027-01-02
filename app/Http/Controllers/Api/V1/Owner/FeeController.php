@@ -225,9 +225,12 @@ class FeeController extends Controller
             $sessionModel = $sessionsByName->get($stuYear);
             $sessionStarted = true;
             $elapsedMonths = $currentMonthInt;
-            $admittedMonth = ($stu->admission_type === 'new_admission')
-                ? ($stu->admission_date ?? $stu->created_at)?->copy()->startOfMonth()
-                : null;
+            $admittedMonth = null;
+            if ($stu->billing_start_month && preg_match('/^(\d{4})-(\d{2})$/', $stu->billing_start_month, $bm)) {
+                $admittedMonth = \Illuminate\Support\Carbon::createFromDate((int) $bm[1], (int) $bm[2], 1)->startOfMonth();
+            } elseif ($stu->admission_type === 'new_admission') {
+                $admittedMonth = ($stu->admission_date ?? $stu->created_at)?->copy()->startOfMonth();
+            }
 
             if ($sessionModel && $sessionModel->start_date) {
                 $startMonth = $sessionModel->start_date->copy()->startOfMonth();

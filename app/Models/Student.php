@@ -33,6 +33,7 @@ class Student extends Model
         'previous_session_due',
         'admission_type',
         'admission_date',
+        'billing_start_month',
         'parents',
         'guardian_name',
         'guardian_phone',
@@ -81,11 +82,25 @@ class Student extends Model
     }
 
     /**
-     * Effective billing start month (1-12, or 13 if admitted after the session year).
-     * Newly admitted students only owe monthly fees starting from their admission month.
+     * Effective billing start month (1-12, or 13 if billing starts after the session year).
+     * Respects explicit billing_start_month (for existing students onboarded mid-session)
+     * as well as admission_date for newly admitted students.
      */
     public function billingStartMonthForYear(int $sessionYearInt): int
     {
+        if ($this->billing_start_month && preg_match('/^(\d{4})-(\d{2})$/', $this->billing_start_month, $m)) {
+            $bYear = (int) $m[1];
+            $bMonth = (int) $m[2];
+            if ($bYear > $sessionYearInt) {
+                return 13;
+            }
+            if ($bYear === $sessionYearInt) {
+                return max(1, min(12, $bMonth));
+            }
+
+            return 1;
+        }
+
         if ($this->admission_type !== 'new_admission') {
             return 1;
         }

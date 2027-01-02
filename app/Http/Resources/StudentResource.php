@@ -46,6 +46,7 @@ class StudentResource extends JsonResource
             ])->all()),
             'admissionType' => $this->admission_type,
             'admissionDate' => ($this->admission_date ?? $this->created_at)?->format('Y-m-d'),
+            'billingStartMonth' => $this->billing_start_month,
             'parents' => $this->parents,
             'guardianName' => $this->guardian_name,
             'guardianPhone' => $this->guardian_phone,
